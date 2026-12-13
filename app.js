@@ -482,7 +482,6 @@ def _drill_run_one(args_json):
     desc.innerHTML =
       `<header class="case-head"><div class="stamp" hidden>Closed</div><h1 id="problem-title">${escapeHtml(c.name)}</h1>` +
       `<div class="case-kicker">${kicker.map(escapeHtml).join(' · ')}</div>` +
-      ((p.tags || []).length ? `<div class="case-tags">${p.tags.map(escapeHtml).join(' · ')}</div>` : '') +
       `</header>` + renderMarkdown(p.description || '');
     tidyDescription(desc);
     if (partsOf(p)) {
@@ -503,7 +502,8 @@ def _drill_run_one(args_json):
   }
 
   function renderChips() {
-    // Difficulty and tags live in the case header; the toolbar keeps only the part.
+    // Difficulty lives in the case header; the toolbar keeps only the part.
+    // Tags are never shown: naming the technique gives the problem away.
     const parts = partsOf(current);
     $('#problem-chips').innerHTML = parts ? `<span class="chip part">Part ${currentPart} of ${parts.length}</span>` : '';
   }

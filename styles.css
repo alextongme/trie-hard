@@ -122,7 +122,6 @@ kbd {
 .case-head { margin-bottom: 22px; }
 .case-kicker { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--ash); }
 #problem-title { font: 900 58px/.88 var(--display); text-transform: uppercase; letter-spacing: .005em; margin: 6px 0 8px; }
-.case-tags { font: 12px/1.4 var(--mono); color: var(--ash); }
 #case-body h2 { font: 800 24px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; margin: 32px 0 10px; }
 #case-body h3 { font: 800 19px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; margin: 24px 0 8px; }
 #case-body p { margin: 0 0 14px; }
