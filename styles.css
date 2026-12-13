@@ -204,7 +204,9 @@ kbd {
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
-#editor-toolbar .lang { font: 12px var(--mono); color: var(--muted); }
+#editor-toolbar .lang { font: 12px var(--mono); color: var(--muted); white-space: nowrap; flex: none; }
+#editor-toolbar #harness-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#editor-toolbar button { flex: none; white-space: nowrap; }
 #editor-toolbar .lang.ready { color: var(--pass); }
 #editor-toolbar .lang.error { color: var(--fail); }
 #editor-toolbar .spacer { flex: 1; }
@@ -251,3 +253,16 @@ kbd {
 
 .back-link { display: block; margin-bottom: 8px; color: var(--muted); font-weight: 400; font-size: 12px; text-decoration: none; }
 .back-link:hover { color: var(--accent); }
+
+/* ---------- parts ---------- */
+#parts { margin-top: 24px; }
+.part-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 18px; }
+.part-tabs button {
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  margin-bottom: -1px; padding: 8px 12px; font-size: 13.5px; font-weight: 600; color: var(--muted);
+}
+.part-tabs button:hover:not(:disabled) { color: var(--text); }
+.part-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.part-tabs button:disabled { opacity: .6; }
+.chip.part { color: var(--accent); border-color: var(--accent); }
+#results-summary .next-part { margin-left: 10px; padding: 3px 12px; font-size: 12.5px; }

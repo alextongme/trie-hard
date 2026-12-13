@@ -21,6 +21,17 @@
   };
   const codeKey = (p) => `drill:code:${p.id}`;
   const solvedKey = (p) => `drill:solved:${p.id}`;
+  const unlockedKey = (p) => `drill:unlocked:${p.id}`;
+
+  // ---------- parts ----------
+  // A problem can come in parts. Part k+1 unlocks when Run all passes on part k, and it runs
+  // against the same code, so each part is a follow-up to the one before. Tests carry `part`.
+  const partsOf = (p) => (Array.isArray(p.parts) && p.parts.length ? p.parts : null);
+  const unlockedOf = (p) => {
+    const parts = partsOf(p);
+    return parts ? Math.min(parts.length, Math.max(1, store.get(unlockedKey(p), 1))) : 1;
+  };
+  const partOfTest = (t) => t.part || 1;
 
   // ---------- hidden test harness ----------
   // A starter can end with a "# ----- / # Test harness" block. The editor shows only what comes
@@ -319,6 +330,7 @@ def _drill_run_one(args_json):
 
   // ---------- rendering ----------
   let current = null;
+  let currentPart = 1;
 
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -372,6 +384,15 @@ def _drill_run_one(args_json):
     return problem.tests || (window.DRILL_TESTS && window.DRILL_TESTS[problem.id]) || [];
   }
 
+  // Run samples: this part's sample tests. Run all: every test of this part and the parts before it.
+  function testsToRun(problem, which, part) {
+    const all = testsFor(problem);
+    if (!partsOf(problem)) return which === 'all' ? all : all.filter((t) => !t.hidden);
+    return which === 'all'
+      ? all.filter((t) => partOfTest(t) <= part)
+      : all.filter((t) => partOfTest(t) === part && !t.hidden);
+  }
+
   function renderCompanyFilter() {
     const box = $('#company-filter');
     if (!box) return;
@@ -404,7 +425,7 @@ def _drill_run_one(args_json):
       li.innerHTML =
         `<button type="button" class="done-toggle${solved ? ' on' : ''}" aria-pressed="${solved}" title="${solved ? 'Done. Click to undo' : 'Mark done'}">✓</button>` +
         `<span class="p-text"><span class="p-title">${escapeHtml(p.title)}</span>` +
-        `<span class="p-sub">${[p.company, p.difficulty].filter(Boolean).map(escapeHtml).join(' · ')}</span></span>`;
+        `<span class="p-sub">${[p.company, p.difficulty, partsOf(p) && `${partsOf(p).length} parts`].filter(Boolean).map(escapeHtml).join(' · ')}</span></span>`;
       li.querySelector('.done-toggle').addEventListener('click', (e) => {
         e.stopPropagation();
         if (solved) store.del(solvedKey(p)); else store.set(solvedKey(p), true);
@@ -423,27 +444,87 @@ def _drill_run_one(args_json):
     location.hash = p.id;
     store.set('drill:last', p.id);
 
+    currentPart = unlockedOf(p);
     $('#problem-title').textContent = p.title;
-    const diff = (p.difficulty || '').toLowerCase();
-    $('#problem-chips').innerHTML =
-      (p.company ? `<span class="chip">${escapeHtml(p.company)}</span>` : '') +
-      (p.difficulty ? `<span class="chip ${diff}">${escapeHtml(p.difficulty)}</span>` : '') +
-      (p.tags || []).map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join('');
 
-    $('#description').innerHTML = `<h1>${escapeHtml(p.title)}</h1>` + renderMarkdown(p.description || '');
-    tidyDescription($('#description'));
-    $('#description').scrollTop = 0;
+    const desc = $('#description');
+    desc.innerHTML = `<h1>${escapeHtml(p.title)}</h1>` + renderMarkdown(p.description || '');
+    tidyDescription(desc);
+    if (partsOf(p)) {
+      // The part tabs go after the shared prompt and before its folded sections.
+      const box = document.createElement('div');
+      box.id = 'parts';
+      desc.insertBefore(box, desc.querySelector(':scope > details.fold'));
+    }
+    renderPart();
+    desc.scrollTop = 0;
 
     setCode(withoutHarness(p, store.get(codeKey(p), stubOf(p))));
     $('#harness-note').textContent = harnessOf(p) ? `· test harness (${p.entry}) runs hidden below your code` : '';
     if (cm) { cm.clearHistory(); cm.focus(); }
 
-    const tests = testsFor(p);
-    const visible = tests.filter((t) => !t.hidden).length;
-    $('#results-summary').className = 'muted';
-    $('#results-summary').textContent = `${visible} sample test${visible === 1 ? '' : 's'}, ${tests.length - visible} extra. Run the samples to see results here.`;
-    $('#results-list').innerHTML = '';
     renderSidebar();
+  }
+
+  function renderChips() {
+    const p = current;
+    const parts = partsOf(p);
+    const diff = (p.difficulty || '').toLowerCase();
+    $('#problem-chips').innerHTML =
+      (parts ? `<span class="chip part">Part ${currentPart} of ${parts.length}</span>` : '') +
+      (p.company ? `<span class="chip">${escapeHtml(p.company)}</span>` : '') +
+      (p.difficulty ? `<span class="chip ${diff}">${escapeHtml(p.difficulty)}</span>` : '') +
+      (p.tags || []).map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join('');
+  }
+
+  // Tabs plus the current part's text. A locked part shows a lock, and its text isn't rendered.
+  function renderPart() {
+    renderChips();
+    resetResults();
+    const parts = partsOf(current);
+    const box = $('#parts');
+    if (!parts || !box) return;
+    const unlocked = unlockedOf(current);
+    const tabs = parts.map((part, i) => {
+      const n = i + 1;
+      if (n > unlocked) {
+        return `<button type="button" role="tab" disabled aria-selected="false" title="Pass Part ${n - 1} to unlock">` +
+          `<span aria-hidden="true">🔒 </span>Part ${n}</button>`;
+      }
+      return `<button type="button" role="tab" data-part="${n}" aria-selected="${n === currentPart}"` +
+        `${n === currentPart ? ' class="active"' : ''}>Part ${n} · ${escapeHtml(part.title)}</button>`;
+    }).join('');
+    box.innerHTML = `<div class="part-tabs" role="tablist">${tabs}</div><div class="part-body"></div>`;
+    const body = box.querySelector('.part-body');
+    body.innerHTML = renderMarkdown(parts[currentPart - 1].description || '');
+    tidyDescription(body);
+    box.querySelectorAll('button[data-part]').forEach((b) =>
+      b.addEventListener('click', () => selectPart(Number(b.dataset.part))));
+  }
+
+  function selectPart(n) {
+    if (!current || !partsOf(current) || n < 1 || n > unlockedOf(current)) return;
+    cancelRun();
+    currentPart = n;
+    renderPart();
+    const box = $('#parts');
+    if (box) $('#description').scrollTop = Math.max(0, box.offsetTop - $('#description').offsetTop - 12);
+  }
+
+  function resetResults() {
+    const tests = testsFor(current);
+    const parts = partsOf(current);
+    const samples = testsToRun(current, 'samples', currentPart).length;
+    const all = testsToRun(current, 'all', currentPart).length;
+    const s = $('#results-summary');
+    s.className = 'muted';
+    if (parts) {
+      const earlier = currentPart > 1 ? `, including Part${currentPart > 2 ? 's 1–' + (currentPart - 1) : ' 1'} again` : '';
+      s.textContent = `${samples} sample test${samples === 1 ? '' : 's'} for Part ${currentPart}. Run all runs ${all}${earlier}.`;
+    } else {
+      s.textContent = `${samples} sample test${samples === 1 ? '' : 's'}, ${tests.length - samples} extra. Run the samples to see results here.`;
+    }
+    $('#results-list').innerHTML = '';
   }
 
   function diffBlock(expectedStr, actualStr) {
@@ -459,8 +540,9 @@ def _drill_run_one(args_json):
     return `<div class="cols"><div><h4>Expected</h4><pre>${left.join('\n')}</pre></div><div><h4>Your output</h4><pre>${right.join('\n')}</pre></div></div>`;
   }
 
-  function renderResults(tests, results, done) {
+  function renderResults(tests, results, done, which, part) {
     const fmt = FORMAT[current.compare] || FORMAT.json;
+    const parts = partsOf(current);
     const list = $('#results-list');
     const passed = results.filter((r) => r.status === 'pass').length;
     const finished = results.filter((r) => !['pending', 'running'].includes(r.status)).length;
@@ -489,26 +571,53 @@ def _drill_run_one(args_json):
         if (r.status === 'fail' || r.status === 'pass') body += diffBlock(fmt(t.expected), fmt(r.actual));
         if (r.logs && r.logs.length) body += `<h4>print() output</h4><pre>${escapeHtml(r.logs.join('\n'))}</pre>`;
       }
+      const name = parts && partOfTest(t) < part ? `Part ${partOfTest(t)} · ${t.name}` : t.name;
       return `<details class="test"${open}>
-        <summary><span class="badge ${r.status}">${label}</span><span class="t-name">${escapeHtml(t.name)}</span>${t.hidden ? '<span class="t-hidden">extra</span>' : ''}<span class="t-ms">${r.ms != null ? r.ms.toFixed(1) + ' ms' : ''}</span></summary>
+        <summary><span class="badge ${r.status}">${label}</span><span class="t-name">${escapeHtml(name)}</span>${t.hidden ? '<span class="t-hidden">extra</span>' : ''}<span class="t-ms">${r.ms != null ? r.ms.toFixed(1) + ' ms' : ''}</span></summary>
         ${body ? `<div class="body">${body}</div>` : ''}
       </details>`;
     }).join('');
 
-    if (done && passed === results.length && results.length === testsFor(current).length) {
-      store.set(solvedKey(current), true);
-      renderSidebar();
+    if (!done || passed !== results.length || which !== 'all') return;
+    if (parts && part < parts.length) {
+      // Passing Run all on a part unlocks the next one.
+      const next = part + 1;
+      const fresh = unlockedOf(current) < next;
+      if (fresh) store.set(unlockedKey(current), next);
+      summary.insertAdjacentHTML('beforeend',
+        ` <button type="button" class="primary next-part">${fresh ? `Part ${next} unlocked` : `Go to Part ${next}`} →</button>`);
+      summary.querySelector('.next-part').addEventListener('click', () => selectPart(next));
+      if (fresh) refreshTabs();
+      return;
     }
+    if (parts) summary.insertAdjacentText('beforeend', ` · all ${parts.length} parts solved`);
+    store.set(solvedKey(current), true);
+    renderSidebar();
+  }
+
+  // Unlock the next tab in place, without re-rendering the part text or clearing the results.
+  function refreshTabs() {
+    const unlocked = unlockedOf(current);
+    const parts = partsOf(current);
+    document.querySelectorAll('#parts .part-tabs button').forEach((b, i) => {
+      const n = i + 1;
+      if (n > unlocked || b.dataset.part) return;
+      b.disabled = false;
+      b.removeAttribute('title');
+      b.dataset.part = String(n);
+      b.textContent = `Part ${n} · ${parts[i].title}`;
+      b.addEventListener('click', () => selectPart(n));
+    });
   }
 
   function run(which) {
     if (!current || !pyReady || activeRun) return;
     store.set(codeKey(current), getCode());
-    const all = testsFor(current);
-    const tests = which === 'all' ? all : all.filter((t) => !t.hidden);
+    const part = currentPart;
+    const tests = testsToRun(current, which, part);
     if (!tests.length) { $('#results-summary').textContent = 'This problem has no tests.'; return; }
     runTests(current, runnable(current, getCode()), tests, (results, done) => {
-      renderResults(tests, results, done);
+      renderResults(tests, results, done, which, part);
       refreshButtons();
     });
     refreshButtons();

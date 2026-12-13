@@ -1,9 +1,22 @@
 """Write problems/<slug>.tests.js for every problem.
 
-Each expected value comes from a slow solution that is easy to check by eye (the
-oracle). At least one independent fast solution must agree on every case before
-anything is written, so a bug in one of them stops the run instead of shipping
-a wrong answer. Run from the repo root:
+Every problem comes in parts, and every test is tagged with its part. The
+reference solutions live in tools/solutions/<slug>/, one file each, written
+exactly as you would paste them into the editor, and each runs here with the
+problem's hidden harness appended, as it does in the browser.
+
+- oracle.py is slow and easy to check by eye. It gives the expected answer for
+  every test except the speed tests, which it is too slow for.
+- Every other right solution must agree with it on every test. The first one
+  answers the speed tests, and each must finish a speed test in SPEED_BUDGET
+  seconds here, since Python in the browser runs a few times slower.
+- Each named wrong solution must pass every test up to the part of the speed
+  test it was written for, and then fail that test: run past the browser's
+  5-second limit, raise, or answer wrong. That proves the speed test catches
+  the mistake it claims to.
+
+A bug in any of them stops the run before anything is written. Run from the
+repo root:
 
     python3 tools/gen_tests.py
 """
@@ -11,10 +24,92 @@ a wrong answer. Run from the repo root:
 import json
 import random
 import re
-from collections import OrderedDict, deque
+import signal
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SOLUTIONS = ROOT / "tools" / "solutions"
+LIMIT = 5.0         # seconds: the browser's limit per test
+SPEED_BUDGET = 1.5  # seconds: what a right solution may take on a speed test here
+
+
+# ---------- running solutions ----------
+
+def harness_of(slug):
+    src = (ROOT / "problems" / f"{slug}.js").read_text()
+    m = re.search(r"^(# -{10,}$.*?)`,\n\}\);", src, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def load(slug, name, entry, harness=True):
+    src = (SOLUTIONS / slug / f"{name}.py").read_text()
+    if harness and harness_of(slug):
+        src = src.rstrip() + "\n\n\n" + harness_of(slug)
+    ns = {"__name__": "__drill__"}
+    exec(compile(src, f"{slug}/{name}.py", "exec"), ns)
+    return ns[entry]
+
+
+class TimeUp(Exception):
+    pass
+
+
+def _time_up(signum, frame):
+    raise TimeUp()
+
+
+def call(fn, inp, limit=None):
+    """Run one test as the browser does: arguments and answer go through JSON."""
+    args = json.loads(json.dumps(inp))
+    if limit:
+        signal.signal(signal.SIGALRM, _time_up)
+        signal.setitimer(signal.ITIMER_REAL, limit)
+    try:
+        return json.loads(json.dumps(fn(*args)))
+    finally:
+        if limit:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+
+
+def case(name, part, inp, hidden=True, speed=False):
+    return {"name": name, "part": part, "hidden": hidden, "input": inp, "speed": speed}
+
+
+def build(slug, entry, tests, rights, wrongs, how):
+    oracle = load(slug, "oracle", entry)
+    fast = [load(slug, name, entry) for name in rights]
+    for t in tests:
+        t["expected"] = call(fast[0] if t["speed"] else oracle, t["input"])
+    for name, fn in zip(rights, fast):
+        for t in tests:
+            start = time.perf_counter()
+            got = call(fn, t["input"], LIMIT)
+            took = time.perf_counter() - start
+            assert got == t["expected"], f"{slug}/{name} disagrees on {t['name']!r}: {got!r} != {t['expected']!r}"
+            if t["speed"]:
+                assert took < SPEED_BUDGET, f"{slug}/{name} took {took:.2f}s on {t['name']!r}"
+                print(f"  {name}: {took:.2f}s on {t['name']!r}")
+    for name, target in wrongs:
+        fn = load(slug, name, entry)
+        aim = next(t for t in tests if t["name"] == target)
+        for t in tests:
+            if t["part"] <= aim["part"] and t is not aim:
+                try:
+                    ok = call(fn, t["input"], LIMIT) == t["expected"]
+                except TimeUp:
+                    ok = False
+                assert ok, f"{slug}/{name} should pass {t['name']!r}, so only {target!r} catches it"
+        start = time.perf_counter()
+        try:
+            verdict = "wrong answer" if call(fn, aim["input"], LIMIT) != aim["expected"] else None
+        except TimeUp:
+            verdict = "over the 5 s limit"
+        except RecursionError:
+            verdict = "RecursionError"
+        assert verdict, f"{slug}/{name} passed {target!r}, so that test doesn't catch it"
+        print(f"  {name}: {verdict} on {target!r} after {time.perf_counter() - start:.2f}s")
+    write(slug, tests, how)
 
 
 def write(slug, tests, how):
@@ -23,295 +118,320 @@ def write(slug, tests, how):
         "window.DRILL_TESTS = window.DRILL_TESTS || {};",
         f"window.DRILL_TESTS[{json.dumps(slug)}] = [",
     ]
-    lines += ["  " + json.dumps(t, separators=(",", ":")) + "," for t in tests]
+    for t in tests:
+        row = {k: t[k] for k in ("name", "part", "hidden", "input", "expected")}
+        lines.append("  " + json.dumps(row, separators=(",", ":")) + ",")
     lines.append("];")
     (ROOT / "problems" / f"{slug}.tests.js").write_text("\n".join(lines) + "\n")
-    print(f"{slug}: {len(tests)} tests")
+    print(f"{slug}: {len(tests)} tests ({', '.join(f'Part {p}: {sum(t['part'] == p for t in tests)}' for p in (1, 2, 3))})")
 
 
-def case(name, inp, expected, hidden=True):
-    return {"name": name, "hidden": hidden, "input": inp, "expected": expected}
+def replay(first, *steps):
+    """A test input for a harness that replays calls: [ops, args]."""
+    return [[first] + [s[0] for s in steps], [[]] + [list(s[1:]) for s in steps]]
 
 
-# ---------- Merge Booked Time Ranges ----------
+# ---------- Tiny Database ----------
 
-def merge_oracle(intervals):
-    # Merge any two overlapping or touching ranges until no pair is left.
-    out = [list(iv) for iv in intervals]
-    changed = True
-    while changed:
-        changed = False
-        for i in range(len(out)):
-            for j in range(i + 1, len(out)):
-                a, b = out[i], out[j]
-                if a[0] <= b[1] and b[0] <= a[1]:
-                    out[i] = [min(a[0], b[0]), max(a[1], b[1])]
-                    out.pop(j)
-                    changed = True
+DB_WEIGHTS = {
+    1: {"set": 4, "get": 3, "delete": 2},
+    2: {"set": 4, "get": 2, "delete": 2, "count": 3},
+    3: {"set": 4, "get": 2, "delete": 2, "count": 2, "begin": 2, "rollback": 1.5, "commit": 1.5},
+}
+
+
+def db_random(rng, part):
+    ops = list(DB_WEIGHTS[part])
+    weights = list(DB_WEIGHTS[part].values())
+    keys, values = ["a", "b", "c", "d"], ["1", "2", "3", ""]
+    steps = []
+    for _ in range(rng.randint(8, 30)):
+        op = rng.choices(ops, weights)[0]
+        if op == "set":
+            steps.append((op, rng.choice(keys), rng.choice(values)))
+        elif op in ("get", "delete"):
+            steps.append((op, rng.choice(keys)))
+        elif op == "count":
+            steps.append((op, rng.choice(values)))
+        else:
+            steps.append((op,))
+    return replay("Database", *steps)
+
+
+def gen_tiny_db(rng):
+    D = lambda *steps: replay("Database", *steps)
+    tests = [
+        case("Sample 1", 1, D(("set", "a", "10"), ("get", "a"), ("set", "a", "20"), ("get", "a"),
+                              ("delete", "a"), ("get", "a"), ("delete", "zzz")), hidden=False),
+        case("Sample 2", 1, D(("set", "x", "1"), ("set", "y", "2"), ("get", "x"), ("get", "y"), ("get", "z")), hidden=False),
+        case("get on an empty database", 1, D(("get", "a"))),
+        case("delete twice", 1, D(("set", "a", "1"), ("delete", "a"), ("delete", "a"), ("get", "a"))),
+        case("the empty string is a value", 1, D(("set", "k", ""), ("get", "k"), ("delete", "k"), ("get", "k"))),
+        case("a deleted key set again", 1, D(("set", "a", "1"), ("delete", "a"), ("set", "a", "2"), ("get", "a"))),
+        case("keys are case-sensitive", 1, D(("set", "a", "1"), ("get", "A"), ("set", "A", "2"), ("get", "a"))),
+        case("overwrite three times", 1, D(("set", "a", "1"), ("set", "a", "2"), ("set", "a", "3"), ("get", "a"))),
+    ]
+    tests += [case(f"random calls {i + 1}", 1, db_random(rng, 1)) for i in range(20)]
+    tests += [
+        case("Sample 1", 2, D(("set", "a", "red"), ("set", "b", "red"), ("set", "c", "blue"), ("count", "red"),
+                              ("set", "b", "blue"), ("count", "red"), ("count", "blue"), ("delete", "c"),
+                              ("count", "blue"), ("count", "green")), hidden=False),
+        case("count on an empty database", 2, D(("count", "x"))),
+        case("setting the same value twice", 2, D(("set", "a", "x"), ("set", "a", "x"), ("count", "x"))),
+        case("an overwrite moves the count", 2, D(("set", "a", "x"), ("set", "b", "x"), ("set", "a", "y"),
+                                                  ("count", "x"), ("count", "y"))),
+        case("deleting a missing key keeps counts", 2, D(("set", "a", "x"), ("delete", "b"), ("count", "x"))),
+        case("the empty string is counted", 2, D(("set", "a", ""), ("set", "b", ""), ("count", ""), ("delete", "a"), ("count", ""))),
+        case("set back and forth", 2, D(("set", "a", "x"), ("set", "a", "y"), ("set", "a", "x"), ("count", "x"), ("count", "y"))),
+        case("count down to zero", 2, D(("set", "a", "x"), ("set", "b", "x"), ("delete", "a"), ("delete", "b"),
+                                        ("count", "x"), ("set", "c", "x"), ("count", "x"))),
+    ]
+    tests += [case(f"random calls {i + 1}", 2, db_random(rng, 2)) for i in range(20)]
+    tests.append(case("50,000 keys, 100,000 calls (speed)", 2, ["speed", ["count", 50000, 100000, 2026]], speed=True))
+    tests += [
+        case("Sample 1", 3, D(("set", "a", "1"), ("begin",), ("set", "a", "2"), ("begin",), ("delete", "a"),
+                              ("get", "a"), ("rollback",), ("get", "a"), ("commit",), ("rollback",), ("get", "a")), hidden=False),
+        case("Sample 2", 3, D(("begin",), ("set", "x", "1"), ("begin",), ("set", "x", "2"), ("commit",),
+                              ("get", "x"), ("rollback",), ("get", "x")), hidden=False),
+        case("rollback with nothing open", 3, D(("set", "a", "1"), ("rollback",), ("get", "a"))),
+        case("commit with nothing open", 3, D(("commit",), ("set", "a", "1"), ("commit",), ("get", "a"))),
+        case("rollback removes a new key", 3, D(("begin",), ("set", "a", "1"), ("count", "1"), ("rollback",),
+                                                ("get", "a"), ("count", "1"))),
+        case("rollback restores a deleted key", 3, D(("set", "a", "1"), ("begin",), ("delete", "a"), ("get", "a"),
+                                                     ("count", "1"), ("rollback",), ("get", "a"), ("count", "1"))),
+        case("created and deleted in one transaction", 3, D(("begin",), ("set", "a", "1"), ("delete", "a"), ("rollback",),
+                                                            ("get", "a"), ("begin",), ("set", "b", "1"), ("delete", "b"),
+                                                            ("commit",), ("get", "b"), ("count", "1"))),
+        case("one key set many times, then rolled back", 3, D(("set", "a", "1"), ("begin",), ("set", "a", "2"),
+                                                              ("set", "a", "3"), ("delete", "a"), ("set", "a", "4"),
+                                                              ("rollback",), ("get", "a"), ("count", "1"), ("count", "4"))),
+        case("three levels deep", 3, D(("set", "a", "0"), ("begin",), ("set", "a", "1"), ("begin",), ("set", "a", "2"),
+                                       ("begin",), ("set", "a", "3"), ("rollback",), ("get", "a"), ("rollback",),
+                                       ("get", "a"), ("rollback",), ("get", "a"), ("rollback",))),
+        case("inner commit, then outer rollback", 3, D(("set", "k", "0"), ("begin",), ("set", "k", "1"), ("begin",),
+                                                       ("set", "k", "2"), ("commit",), ("get", "k"), ("rollback",),
+                                                       ("get", "k"), ("count", "0"), ("count", "2"))),
+        case("inner commit of a key the outer never touched", 3, D(("begin",), ("begin",), ("set", "k", "1"),
+                                                                   ("commit",), ("rollback",), ("get", "k"), ("count", "1"))),
+        case("commit everything", 3, D(("begin",), ("set", "a", "1"), ("begin",), ("set", "b", "2"), ("commit",),
+                                       ("commit",), ("rollback",), ("get", "a"), ("get", "b"))),
+        case("counts through nested rollbacks", 3, D(("set", "a", "x"), ("set", "b", "x"), ("begin",), ("set", "a", "y"),
+                                                     ("begin",), ("delete", "b"), ("count", "x"), ("count", "y"),
+                                                     ("rollback",), ("count", "x"), ("rollback",), ("count", "x"),
+                                                     ("count", "y"))),
+        case("an empty transaction", 3, D(("set", "a", "1"), ("begin",), ("rollback",), ("begin",), ("commit",),
+                                          ("get", "a"), ("count", "1"))),
+    ]
+    tests += [case(f"random calls {i + 1}", 3, db_random(rng, 3)) for i in range(20)]
+    tests.append(case("100,000 keys, 25,000 transactions (speed)", 3, ["speed", ["tx", 100000, 25000, 2027]], speed=True))
+    build("tiny-db", "run_db", tests, ["undo_log", "change_list"],
+          [("oracle", "50,000 keys, 100,000 calls (speed)"),
+           ("copy_on_begin", "100,000 keys, 25,000 transactions (speed)")],
+          "snapshot-and-scan oracle, cross-checked by an undo log and a change list")
+
+
+# ---------- Package Manager ----------
+
+def pm_random(rng, part, Oracle):
+    names = list("abcdefgh")
+    pm, declared, seen = Oracle(), set(), set()
+    steps = []
+    for _ in range(rng.randint(10, 30)):
+        free = [x for x in names if x not in declared and x not in seen]
+        r = rng.random()
+        if free and r < 0.35:
+            pkg = rng.choice(free)
+            pool = names if part == 3 else names[names.index(pkg) + 1:]  # later names only: no cycles
+            deps = rng.sample(pool, min(len(pool), rng.randint(0, 3)))
+            if pm.depend(pkg, deps):
+                declared.add(pkg)
+            steps.append(("depend", pkg, deps))
+        elif part >= 2 and r < 0.6:
+            pool = list(pm.inst) if pm.inst and rng.random() < 0.8 else names
+            pkg = rng.choice(pool)
+            pm.remove(pkg)
+            steps.append(("remove", pkg))
+        elif r < 0.9:
+            pkg = rng.choice(names)
+            pm.install(pkg)
+            seen.update(pm.inst)
+            steps.append(("install", pkg))
+        else:
+            steps.append(("installed",))
+    return replay("PackageManager", *steps)
+
+
+def gen_package_manager(rng):
+    Oracle = load("package-manager", "oracle", "PackageManager", harness=False)
+    P = lambda *steps: replay("PackageManager", *steps)
+    stack = (("depend", "app", ["web", "db"]), ("depend", "web", ["http", "json"]), ("depend", "db", ["json"]))
+    diamond = (("depend", "a", ["b", "c"]), ("depend", "b", ["d"]), ("depend", "c", ["d"]))
+    tests = [
+        case("Sample 1", 1, P(*stack, ("install", "db"), ("install", "app"), ("install", "web"), ("installed",)), hidden=False),
+        case("Sample 2", 1, P(("install", "solo"), ("installed",), ("install", "solo")), hidden=False),
+        case("installed() on an empty manager", 1, P(("installed",))),
+        case("an empty dependency list", 1, P(("depend", "x", []), ("install", "x"), ("installed",))),
+        case("diamond", 1, P(*diamond, ("install", "a"), ("installed",))),
+        case("declared order decides", 1, P(("depend", "a", ["c", "b"]), ("install", "a"))),
+        case("installing in pieces", 1, P(*diamond, ("install", "c"), ("install", "b"), ("install", "a"), ("installed",))),
+        case("declared after a dependency is installed", 1, P(("install", "lib"), ("depend", "top", ["lib", "util"]),
+                                                              ("install", "top"), ("installed",))),
+        case("deeper tree", 1, P(("depend", "a", ["b", "c"]), ("depend", "b", ["d", "e"]), ("depend", "c", ["f"]),
+                                 ("depend", "e", ["g"]), ("install", "a"))),
+    ]
+    tests += [case(f"random calls {i + 1}", 1, pm_random(rng, 1, Oracle)) for i in range(20)]
+    tests.append(case("a chain of 50,000 packages (deep search)", 1, ["chain", [50000]], speed=True))
+    tests += [
+        case("Sample 1", 2, P(*stack, ("install", "app"), ("install", "db"), ("remove", "json"), ("remove", "app"),
+                              ("remove", "db"), ("installed",), ("remove", "app")), hidden=False),
+        case("remove something not installed", 2, P(("remove", "x"), ("install", "y"), ("remove", "x"))),
+        case("a refusal changes nothing", 2, P(("depend", "a", ["b"]), ("install", "a"), ("remove", "b"),
+                                               ("installed",), ("remove", "a"), ("installed",))),
+        case("an explicit dependency survives cleanup", 2, P(("depend", "app", ["lib"]), ("install", "lib"),
+                                                             ("install", "app"), ("remove", "app"), ("installed",))),
+        case("installing by name makes it explicit", 2, P(("depend", "app", ["lib"]), ("install", "app"),
+                                                          ("install", "lib"), ("remove", "app"), ("installed",))),
+        case("diamond cleanup", 2, P(*diamond, ("install", "a"), ("remove", "a"), ("installed",))),
+        case("a shared library stays until its last user goes", 2, P(("depend", "a", ["s"]), ("depend", "b", ["s"]),
+                                                                     ("install", "a"), ("install", "b"), ("remove", "a"),
+                                                                     ("remove", "b"))),
+        case("reinstalled goes to the end", 2, P(("install", "x"), ("install", "y"), ("remove", "x"), ("install", "x"),
+                                                 ("installed",))),
+        case("removed, then back as a dependency", 2, P(("depend", "app", ["x"]), ("install", "x"), ("remove", "x"),
+                                                        ("install", "app"), ("remove", "app"), ("installed",))),
+        case("cleanup goes depth-first", 2, P(("depend", "a", ["b", "c"]), ("depend", "b", ["e"]), ("depend", "c", ["f"]),
+                                              ("install", "a"), ("remove", "a"))),
+        case("a long cleanup", 2, P(("depend", "a", ["b"]), ("depend", "b", ["c"]), ("depend", "c", ["d"]),
+                                    ("install", "a"), ("remove", "a"), ("installed",))),
+        case("remove an explicit package that others needed", 2, P(("depend", "a", ["b"]), ("install", "b"),
+                                                                   ("install", "a"), ("remove", "b"), ("remove", "a"),
+                                                                   ("remove", "b"))),
+    ]
+    tests += [case(f"random calls {i + 1}", 2, pm_random(rng, 2, Oracle)) for i in range(20)]
+    tests.append(case("20,000 apps installed and removed (speed)", 2, ["speed", [20000, 6, 2028]], speed=True))
+    tests += [
+        case("Sample 1", 3, P(("depend", "a", ["b"]), ("depend", "b", ["c"]), ("depend", "c", ["a"]),
+                              ("depend", "c", ["d"]), ("depend", "d", ["d"]), ("install", "a")), hidden=False),
+        case("a package can't need itself", 3, P(("depend", "a", ["a"]), ("install", "a"))),
+        case("a two-package cycle", 3, P(("depend", "a", ["b"]), ("depend", "b", ["a"]), ("install", "b"))),
+        case("a six-package cycle", 3, P(*[("depend", f"p{i}", [f"p{i + 1}"]) for i in range(5)],
+                                         ("depend", "p5", ["p0"]), ("install", "p0"))),
+        case("a diamond is not a cycle", 3, P(*diamond, ("depend", "d", []), ("depend", "e", ["b", "c"]),
+                                              ("install", "e"))),
+        case("refused, then declared again", 3, P(("depend", "a", ["b"]), ("depend", "b", ["a"]), ("depend", "b", ["c"]),
+                                                  ("install", "a"))),
+        case("one bad dependency spoils the declaration", 3, P(("depend", "a", ["b"]), ("depend", "b", ["x", "a", "y"]),
+                                                               ("install", "a"), ("installed",))),
+        case("a cycle through a later dependency", 3, P(("depend", "a", ["b", "c"]), ("depend", "c", ["d"]),
+                                                        ("depend", "d", ["a"]), ("depend", "d", ["b"]), ("install", "a"))),
+    ]
+    tests += [case(f"random calls {i + 1}", 3, pm_random(rng, 3, Oracle)) for i in range(20)]
+    build("package-manager", "run_pm", tests, ["counts", "reverse_sets"],
+          [("recursive", "a chain of 50,000 packages (deep search)"),
+           ("oracle", "20,000 apps installed and removed (speed)")],
+          "scan-for-dependents oracle, cross-checked by dependent counts and dependent sets")
+
+
+# ---------- Chord Namer ----------
+
+SPELLINGS = [["C"], ["C#", "Db"], ["D"], ["D#", "Eb"], ["E"], ["F"], ["F#", "Gb"], ["G"], ["G#", "Ab"], ["A"],
+             ["A#", "Bb"], ["B"]]
+PITCH = {n: i for i, names in enumerate(SPELLINGS) for n in names}
+TRIADS = [("", (0, 4, 7)), ("m", (0, 3, 7)), ("dim", (0, 3, 6)), ("aug", (0, 4, 8))]
+SEVENTHS = [("7", (0, 4, 7, 10)), ("maj7", (0, 4, 7, 11)), ("m7", (0, 3, 7, 10)), ("m7b5", (0, 3, 6, 10)),
+            ("dim7", (0, 3, 6, 9))]
+
+
+def root_first(notes, qualities):
+    """The Part 1 and Part 2 rule: the first note is the root."""
+    intervals = {(PITCH[n] - PITCH[notes[0]]) % 12 for n in notes}
+    return next((notes[0] + s for s, q in qualities if intervals == set(q)), "unknown")
+
+
+def spell(rng, pitch):
+    return rng.choice(SPELLINGS[pitch % 12])
+
+
+def chord_random(rng, qualities, root_first_order, extra):
+    _, steps = rng.choice(qualities)
+    root = rng.randrange(12)
+    notes = [spell(rng, root + s) for s in steps]
+    notes += [spell(rng, root + rng.choice(steps)) for _ in range(rng.randint(0, extra))]
+    if root_first_order:
+        rest = notes[1:]
+        rng.shuffle(rest)
+        return [notes[0]] + rest
+    rng.shuffle(notes)
+    return notes
+
+
+def gen_chord_namer(rng):
+    oracle = load("chord-namer", "oracle", "name_chord")
+    C = lambda notes: [notes]
+    triad_edges = [["C", "Eb", "G"], ["F#", "A#", "C#"], ["Gb", "Bb", "Db"], ["D", "F", "Ab"], ["Ab", "E", "C"],
+                   ["Db", "F", "Ab"], ["C#", "F", "G#"], ["B", "F", "D"], ["E", "G#", "C"], ["A#", "C#", "E"],
+                   ["C", "F", "G"], ["C", "Db", "D"], ["C", "G", "D"]]
+    tests = [case(f"Sample {i + 1}", 1, C(n), hidden=False)
+             for i, n in enumerate([["C", "E", "G"], ["Eb", "Bb", "Gb"], ["C", "D", "E"]])]
+    tests += [case(" ".join(n), 1, C(n)) for n in triad_edges]
+    for i in range(25):
+        if i % 5 == 4:  # three random pitches that match nothing in any order
+            while True:
+                n = [spell(rng, p) for p in rng.sample(range(12), 3)]
+                if oracle(n) == "unknown":
                     break
-            if changed:
-                break
-    return sorted(out)
-
-
-def merge_sort_sweep(intervals):
-    out = []
-    for s, e in sorted(intervals):
-        if out and s <= out[-1][1]:
-            out[-1][1] = max(out[-1][1], e)
         else:
-            out.append([s, e])
-    return out
-
-
-def merge_events(intervals):
-    # Count open bookings along the line; starts sort before ends at the same time.
-    events = sorted([(s, 0) for s, _ in intervals] + [(e, 1) for _, e in intervals])
-    out, open_count = [], 0
-    for t, kind in events:
-        if kind == 0:
-            if open_count == 0:
-                start = t
-            open_count += 1
+            n = chord_random(rng, TRIADS, True, 0)
+        tests.append(case(f"random chord {i + 1}", 1, C(n)))
+    seventh_edges = [["C", "E", "G", "Bb"], ["Eb", "G", "Bb", "D"], ["F#", "A", "C#", "E"], ["C#", "E", "G", "B"],
+                     ["Gb", "A", "C", "Eb"], ["C", "E", "G", "C"], ["C", "G", "E", "G", "C", "E"],
+                     ["Eb", "G", "Bb", "D#", "Db"], ["A#", "Bb", "D", "F", "A#"], ["C"], ["C", "G"], ["E", "E", "E"],
+                     ["C", "E", "G", "Bb", "D"], ["C", "D", "E", "F", "G"]]
+    tests += [case(f"Sample {i + 1}", 2, C(n), hidden=False)
+              for i, n in enumerate([["G", "B", "D", "F"], ["A", "E", "C", "A", "E"], ["Db", "C#", "F", "Ab"], ["C", "E"]])]
+    tests += [case(" ".join(n), 2, C(n)) for n in seventh_edges]
+    tests += [case(f"random chord {i + 1}", 2, C(chord_random(rng, TRIADS + SEVENTHS, True, 3))) for i in range(25)]
+    tests += [case(f"Sample {i + 1}", 3, C(n), hidden=False)
+              for i, n in enumerate([["E", "G", "C"], ["F", "G", "B", "D"], ["G#", "C", "E"], ["A", "C", "E", "G"],
+                                     ["C", "A", "E", "G"]])]
+    for i, (_, steps) in enumerate(TRIADS + SEVENTHS):
+        root = (i * 5 + 2) % 12
+        notes = [SPELLINGS[(root + s) % 12][i % 2 if len(SPELLINGS[(root + s) % 12]) == 2 else 0] for s in steps]
+        for k in range(1, len(notes)):  # every inversion: each other chord tone in the bass
+            n = notes[k:] + notes[:k]
+            tests.append(case("inversion: " + " ".join(n), 3, C(n)))
+    tests += [case(" ".join(n), 3, C(n)) for n in [
+        ["F", "Db", "Ab", "C#"], ["Eb", "A", "C", "F#"], ["E", "C", "G#"], ["G", "C", "E", "G"], ["E", "C", "G", "C"],
+        ["D", "C", "E"], ["Bb", "D", "Ab", "F", "D"], ["B", "G", "D", "F", "B"]]]
+    for i in range(30):
+        if i % 6 == 5:
+            n = [spell(rng, p) for p in rng.sample(range(12), rng.randint(3, 4))]
         else:
-            open_count -= 1
-            if open_count == 0:
-                out.append([start, t])
-    return out
+            n = chord_random(rng, TRIADS + SEVENTHS, False, 2)
+        tests.append(case(f"random chord {i + 1}", 3, C(n)))
 
-
-def gen_merge(rng):
-    samples = [
-        [[1, 3], [2, 6], [8, 10], [15, 18]],
-        [[4, 5], [1, 4]],
-        [[1, 10], [2, 3], [4, 5]],
-    ]
-    edges = [
-        ("empty calendar", []),
-        ("one booking", [[5, 9]]),
-        ("zero-length booking", [[7, 7]]),
-        ("two identical zero-length bookings", [[7, 7], [7, 7]]),
-        ("zero-length bookings one apart", [[0, 0], [1, 1]]),
-        ("chain of touching bookings", [[3, 4], [1, 2], [2, 3]]),
-        ("gap of one minute stays apart", [[1, 2], [3, 4]]),
-        ("nested bookings", [[1, 100], [2, 99], [3, 98], [50, 50]]),
-        ("duplicates", [[2, 4], [2, 4], [2, 4]]),
-        ("negative times", [[-5, -1], [-3, 2], [4, 6]]),
-        ("reverse order", [[9, 10], [7, 8], [5, 6], [3, 4], [1, 2]]),
-        ("one booking covers the rest", [[3, 5], [0, 20], [7, 9], [12, 19]]),
-    ]
-    tests = []
-    for i, iv in enumerate(samples, 1):
-        tests.append(case(f"Example {i}", [iv], merge_oracle(iv), hidden=False))
-    for name, iv in edges:
-        tests.append(case(name, [iv], merge_oracle(iv)))
-    for i in range(30):
-        iv = []
-        for _ in range(rng.randint(1, 12)):
-            s = rng.randint(-20, 20)
-            iv.append([s, s + rng.randint(0, 8)])
-        tests.append(case(f"random calendar {i + 1}", [iv], merge_oracle(iv)))
+    # Parts 1 and 2 promise the first note is the root, so their answers must be the same under
+    # their own rule and under Part 3's; otherwise Run all in Part 3 would contradict Part 1.
     for t in tests:
-        iv = t["input"][0]
-        assert merge_sort_sweep(iv) == merge_events(iv) == t["expected"], t["name"]
-    big = []
-    for _ in range(20000):
-        s = rng.randint(0, 2_000_000)
-        big.append([s, s + rng.randint(0, 150)])
-    expected = merge_sort_sweep(big)
-    assert merge_events(big) == expected
-    tests.append(case("20,000 bookings (speed)", [big], expected))
-    write("merge-intervals", tests, "brute-force pair merging, cross-checked by sort-and-sweep and an event count")
-
-
-# ---------- Least Recently Used Cache ----------
-
-class ListLRU:
-    """Oracle: a plain list of keys, least recent first. O(capacity) per call."""
-
-    def __init__(self, capacity):
-        self.capacity, self.keys, self.values = capacity, [], {}
-
-    def get(self, key):
-        if key not in self.values:
-            return -1
-        self.keys.remove(key)
-        self.keys.append(key)
-        return self.values[key]
-
-    def put(self, key, value):
-        if key in self.values:
-            self.keys.remove(key)
-        elif len(self.keys) == self.capacity:
-            del self.values[self.keys.pop(0)]
-        self.keys.append(key)
-        self.values[key] = value
-
-
-class OrderedLRU:
-    def __init__(self, capacity):
-        self.capacity, self.d = capacity, OrderedDict()
-
-    def get(self, key):
-        if key not in self.d:
-            return -1
-        self.d.move_to_end(key)
-        return self.d[key]
-
-    def put(self, key, value):
-        if key in self.d:
-            self.d.move_to_end(key)
-        elif len(self.d) == self.capacity:
-            self.d.popitem(last=False)
-        self.d[key] = value
-
-
-def lru_harness(cls):
-    # Run the harness exactly as it ships in the starter, with `cls` as LRUCache,
-    # so the stress fingerprint is computed by the same code the browser runs.
-    src = (ROOT / "problems" / "lru-cache.js").read_text()
-    harness = re.search(r"^(# -{10,}$.*?)`,\n\}\);", src, re.M | re.S).group(1)
-    ns = {"LRUCache": cls}
-    exec(harness, ns)
-    return ns["run_cache"]
-
-
-def replay(cls, ops, args):
-    return lru_harness(cls)(ops, args)
-
-
-def gen_lru(rng):
-    samples = [
-        (["LRUCache", "put", "put", "get", "put", "get", "put", "get"],
-         [[2], [1, 10], [2, 20], [1], [3, 30], [2], [1, 11], [1]]),
-        (["LRUCache", "put", "get", "put", "get", "get"],
-         [[1], [1, 1], [1], [2, 2], [1], [2]]),
-        (["LRUCache", "put", "put", "put", "get", "get", "put", "get", "get"],
-         [[2], [1, 1], [2, 2], [1, 100], [1], [2], [3, 3], [1], [2]]),
-    ]
-    edges = [
-        ("get on an empty cache", ["LRUCache", "get"], [[3], [1]]),
-        ("get makes a key recent", ["LRUCache", "put", "put", "get", "put", "get", "get", "get"],
-         [[2], [1, 1], [2, 2], [1], [3, 3], [1], [2], [3]]),
-        ("a miss changes nothing", ["LRUCache", "put", "put", "get", "put", "get", "get"],
-         [[2], [1, 1], [2, 2], [9], [3, 3], [1], [2]]),
-        ("evicted key put back", ["LRUCache", "put", "put", "put", "get", "put", "get", "get"],
-         [[2], [1, 1], [2, 2], [3, 3], [1], [1, 5], [1], [2]]),
-        ("capacity 1, same key over and over", ["LRUCache", "put", "put", "put", "get"],
-         [[1], [4, 1], [4, 2], [4, 3], [4]]),
-        ("value 0 is a real value", ["LRUCache", "put", "get"], [[1], [7, 0], [7]]),
-    ]
-    tests = []
-    for i, (ops, args) in enumerate(samples, 1):
-        tests.append(case(f"Sample {i}", [ops, args], replay(ListLRU, ops, args), hidden=False))
-    for name, ops, args in edges:
-        tests.append(case(name, [ops, args], replay(ListLRU, ops, args)))
-    for i in range(30):
-        ops, args = ["LRUCache"], [[rng.randint(1, 4)]]
-        for _ in range(rng.randint(5, 25)):
-            if rng.random() < 0.5:
-                ops.append("put")
-                args.append([rng.randint(0, 5), rng.randint(0, 99)])
-            else:
-                ops.append("get")
-                args.append([rng.randint(0, 5)])
-        tests.append(case(f"random calls {i + 1}", [ops, args], replay(ListLRU, ops, args)))
-    for t in tests:
-        assert replay(OrderedLRU, *t["input"]) == t["expected"], t["name"]
-    stress_args = [10000, 300000, 2026]
-    expected = lru_harness(OrderedLRU)("stress", stress_args)
-    assert lru_harness(ListLRU)("stress", stress_args) == expected
-    tests.append(case("300,000 calls, capacity 10,000 (speed)", ["stress", stress_args], expected))
-    write("lru-cache", tests, "list-scan oracle, cross-checked by an OrderedDict cache")
-
-
-# ---------- Count the Islands ----------
-
-def islands_union_find(grid):
-    rows, cols = len(grid), len(grid[0]) if grid else 0
-    parent = {}
-
-    def find(x):
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
-
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c]:
-                parent[(r, c)] = (r, c)
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c]:
-                for nr, nc in ((r + 1, c), (r, c + 1)):
-                    if nr < rows and nc < cols and grid[nr][nc]:
-                        parent[find((r, c))] = find((nr, nc))
-    return len({find(x) for x in parent})
-
-
-def islands_bfs(grid):
-    rows, cols = len(grid), len(grid[0]) if grid else 0
-    seen, count = set(), 0
-    for r in range(rows):
-        for c in range(cols):
-            if grid[r][c] and (r, c) not in seen:
-                count += 1
-                seen.add((r, c))
-                queue = deque([(r, c)])
-                while queue:
-                    y, x = queue.popleft()
-                    for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                        if 0 <= ny < rows and 0 <= nx < cols and grid[ny][nx] and (ny, nx) not in seen:
-                            seen.add((ny, nx))
-                            queue.append((ny, nx))
-    return count
-
-
-def random_grid(rng, rows, cols, density):
-    return [[1 if rng.random() < density else 0 for _ in range(cols)] for _ in range(rows)]
-
-
-def gen_islands(rng):
-    samples = [
-        [[1, 1, 0], [0, 1, 0], [0, 0, 1]],
-        [[1, 0, 1, 0, 1]],
-        [[0, 0], [0, 0]],
-    ]
-    edges = [
-        ("empty grid", []),
-        ("one land cell", [[1]]),
-        ("one water cell", [[0]]),
-        ("all land", [[1] * 5 for _ in range(5)]),
-        ("checkerboard: corners don't join", [[(r + c + 1) % 2 for c in range(4)] for r in range(4)]),
-        ("ring around a lake", [[1, 1, 1, 1], [1, 0, 0, 1], [1, 0, 0, 1], [1, 1, 1, 1]]),
-        ("one column", [[1], [1], [0], [1], [0], [1]]),
-        ("island inside a lake inside an island",
-         [[1, 1, 1, 1, 1], [1, 0, 0, 0, 1], [1, 0, 1, 0, 1], [1, 0, 0, 0, 1], [1, 1, 1, 1, 1]]),
-    ]
-    tests = []
-    for i, g in enumerate(samples, 1):
-        tests.append(case(f"Example {i}", [g], islands_union_find(g), hidden=False))
-    for name, g in edges:
-        tests.append(case(name, [g], islands_union_find(g)))
-    for i in range(30):
-        g = random_grid(rng, rng.randint(1, 8), rng.randint(1, 8), rng.uniform(0.3, 0.6))
-        tests.append(case(f"random map {i + 1}", [g], islands_union_find(g)))
-    big = random_grid(rng, 300, 300, 0.4)
-    tests.append(case("random 300 x 300 map (speed)", [big], islands_union_find(big)))
-    n = 150
-    snake = [[1] * n if r % 2 == 0 else [0] * n for r in range(n)]
-    for r in range(1, n, 2):
-        snake[r][n - 1 if r % 4 == 1 else 0] = 1
-    tests.append(case("one 150 x 150 snake (deep search)", [snake], islands_union_find(snake)))
-    for t in tests:
-        assert islands_bfs(t["input"][0]) == t["expected"], t["name"]
-    assert tests[-1]["expected"] == 1
-    write("count-islands", tests, "union-find count, cross-checked by breadth-first search")
+        notes = t["input"][0]
+        if t["part"] == 1:
+            assert len(notes) == len({PITCH[n] for n in notes}) == 3, t["name"]
+        if t["part"] < 3:
+            rule = root_first(notes, TRIADS if t["part"] == 1 else TRIADS + SEVENTHS)
+            assert rule == oracle(notes), f"{t['name']}: {rule} under Part {t['part']}, {oracle(notes)} under Part 3"
+    # The problem promises that only the two symmetric qualities have more than one root.
+    table = {}
+    for root in range(12):
+        for suffix, steps in TRIADS + SEVENTHS:
+            table.setdefault(frozenset((root + s) % 12 for s in steps), []).append((root, suffix))
+    for found in table.values():
+        assert len(found) == 1 or {s for _, s in found} <= {"aug", "dim7"}, found
+    build("chord-namer", "name_chord", tests, ["table"], [],
+          "try-every-root oracle, cross-checked by a table of all 108 chords")
 
 
 if __name__ == "__main__":
     rng = random.Random(20261213)
-    gen_merge(rng)
-    gen_lru(rng)
-    gen_islands(rng)
+    gen_tiny_db(rng)
+    gen_package_manager(rng)
+    gen_chord_namer(rng)
