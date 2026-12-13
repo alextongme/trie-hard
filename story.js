@@ -29,7 +29,7 @@ window.CHAPTERS = {
       },
       'part-3': {
         scene: 'The coat check. 4 a.m.',
-        text: 'The coat-check girl is nineteen and would sell her mother for twenty bucks. I give her forty. She finds a stub: Sal’s coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he never left his office. Somebody was in two places at once tonight. Ruby reads the stub over my shoulder and says “Sal” before I do.',
+        text: 'The coat-check girl is nineteen. I give her forty bucks. She finds a stub: Sal’s coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he never left his office. Somebody was in two places at once tonight. Ruby reads the stub over my shoulder and says “Sal” before I do.',
         still: null, video: null,
       },
     },
@@ -59,7 +59,7 @@ window.CHAPTERS = {
     beats: {
       open: {
         scene: 'Pier Nine. 2 a.m.',
-        text: 'Sal’s money goes out at Pier Nine and comes back as heroin, the kind that kept Eddie’s hands steady through the last set. Ruby swore he was clean. Nobody signs for the crates, except somebody always signs. Every crate has a man, and every man has a boss. You don’t get to a boss without going through his men first, in order.',
+        text: 'Sal’s money goes out at Pier Nine and comes back as drugs, the kind that kept Eddie’s hands steady through the last set. Ruby swore he was clean. Nobody signs for the crates, except somebody always signs. Every crate has a man, and every man has a boss. You don’t get to a boss without going through his men first, in order.',
         still: null, video: null,
       },
       'part-2': {
@@ -79,7 +79,7 @@ window.CHAPTERS = {
     beats: {
       open: {
         scene: 'The Blue Note. Closed for mourning.',
-        text: 'Eddie didn’t die quiet. His last chord is still on the stand in his own hand: a row of notes, no spaces, no bar lines. Notes for letters. Eddie taught one person to read his shorthand. She asks me for the page “for the funeral,” with her hand on my belt. I keep it. Somewhere in here is a name.',
+        text: 'Eddie didn’t die quiet. His last chord is still on the stand in his own hand: a row of notes, no spaces, no bar lines. Notes for letters. Eddie taught one person to read his shorthand. She asks me for the page “for the funeral,” her eyes still dry. I keep it. Somewhere in here is a name.',
         still: null, video: null,
       },
       'part-2': {

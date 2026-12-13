@@ -226,7 +226,8 @@ def _drill_run_one(args_json):
       if (m.type === 'ready') {
         pyReady = true;
         $('#py-loading').hidden = true;
-        setRuntimeStatus(`Python ${m.python} · Pyodide ${m.pyodide}`, 'ready');
+        setRuntimeStatus('Python ready', 'ready');
+        $('#runtime-status').title = `Python ${m.python} · Pyodide ${m.pyodide}`;
         refreshButtons();
       } else if (m.type === 'init-error') {
         setRuntimeStatus('Python failed to load', 'error');
