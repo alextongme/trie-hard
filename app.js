@@ -8,7 +8,10 @@
   'use strict';
 
   const PROBLEMS = window.DRILLS || [];
+  const CASES = window.CASES || {};
   const $ = (sel) => document.querySelector(sel);
+  const caseOf = (p) => (p && CASES[p.id]) || null;
+  const isPhone = () => window.matchMedia('(max-width: 759px)').matches;
 
   // ---------- persistence ----------
   const store = {
@@ -290,11 +293,19 @@ def _drill_run_one(args_json):
   function getCode() { return cm ? cm.getValue() : textarea.value; }
   function setCode(code) { if (cm) cm.setValue(code); else textarea.value = code; }
 
+  // Tab indents inside the editor. Esc then Tab (or Shift-Tab) leaves it: Esc adds a key map that
+  // unbinds Tab, so the browser moves focus. (Returning CodeMirror.Pass wouldn't do: the default key
+  // map binds Tab too.) Any other key, or leaving the editor, takes the map off again.
+  const LEAVE = { Tab: false, 'Shift-Tab': false };
+  let escaped = false;
+  const arm = () => { if (!escaped) { escaped = true; cm.addKeyMap(LEAVE); } };
+  const disarm = () => { if (escaped) { escaped = false; cm.removeKeyMap(LEAVE); } };
+
   function makeEditor() {
     if (window.CodeMirror) {
       cm = CodeMirror.fromTextArea(textarea, {
         mode: 'python',
-        theme: 'material-darker',
+        theme: 'noir',
         lineNumbers: true,
         indentUnit: 4,
         tabSize: 4,
@@ -303,12 +314,15 @@ def _drill_run_one(args_json):
         matchBrackets: true,
         extraKeys: {
           'Cmd-/': 'toggleComment', 'Ctrl-/': 'toggleComment',
+          Esc: arm,
           Tab: 'indentMore', 'Shift-Tab': 'indentLess',
           'Cmd-Enter': runSamples, 'Ctrl-Enter': runSamples,
           'Shift-Cmd-Enter': runAll, 'Shift-Ctrl-Enter': runAll,
         },
       });
       cm.on('change', scheduleSave);
+      cm.on('keydown', (_, e) => { if (e.key !== 'Escape' && e.key !== 'Tab') disarm(); });
+      cm.on('blur', disarm);
     } else {
       // Offline fallback: plain textarea with Tab → four spaces.
       textarea.addEventListener('keydown', (e) => {
@@ -356,7 +370,7 @@ def _drill_run_one(args_json):
         if (!CALL_LINE.test(text)) return;
         code.textContent = '';
         CodeMirror.runMode(text, 'python', code);
-        code.parentElement.classList.add('cm-s-material-darker');
+        code.parentElement.classList.add('cm-s-noir');
       });
     }
     root.querySelectorAll('h2').forEach((h) => {
@@ -375,8 +389,9 @@ def _drill_run_one(args_json):
       const answer = document.createElement('details');
       answer.className = 'answer';
       const summary = document.createElement('summary');
-      summary.textContent = 'Answer';
+      summary.textContent = 'Show answer';
       answer.appendChild(summary);
+      answer.addEventListener('toggle', () => { summary.textContent = answer.open ? 'Hide answer' : 'Show answer'; });
       quote.replaceWith(answer);
       while (quote.firstChild) answer.appendChild(quote.firstChild);
     });
@@ -422,20 +437,46 @@ def _drill_run_one(args_json):
     shown.forEach((p) => {
       const li = document.createElement('li');
       li.dataset.id = p.id;
-      if (current && current.id === p.id) li.classList.add('active');
+      const active = current && current.id === p.id;
+      if (active) li.classList.add('active');
       const solved = store.get(solvedKey(p), false);
+      const c = caseOf(p);
+      const parts = partsOf(p) && `${partsOf(p).length} parts`;
+      const sub = c ? [p.title, parts] : [p.company, p.difficulty, parts];
       li.innerHTML =
-        `<button type="button" class="done-toggle${solved ? ' on' : ''}" aria-pressed="${solved}" title="${solved ? 'Done. Click to undo' : 'Mark done'}">✓</button>` +
-        `<span class="p-text"><span class="p-title">${escapeHtml(p.title)}</span>` +
-        `<span class="p-sub">${[p.company, p.difficulty, partsOf(p) && `${partsOf(p).length} parts`].filter(Boolean).map(escapeHtml).join(' · ')}</span></span>`;
-      li.querySelector('.done-toggle').addEventListener('click', (e) => {
-        e.stopPropagation();
+        `<button type="button" class="case-row"${active ? ' aria-current="true"' : ''}>` +
+        (c ? `<span class="c-num">Case ${c.number}</span> ` : '') +
+        `<span class="c-name">${escapeHtml(c ? c.name : p.title)}</span> ` +
+        `<span class="c-sub">${sub.filter(Boolean).map(escapeHtml).join(' · ')}</span>` +
+        (c && solved ? ' <span class="c-closed">Closed</span>' : '') +
+        `</button>` +
+        `<button type="button" class="done-toggle${solved ? ' on' : ''}" aria-pressed="${solved}" aria-label="Done: ${escapeHtml(p.title)}" title="${solved ? 'Done. Click to undo' : 'Mark done'}">✓</button>`;
+      li.querySelector('.done-toggle').addEventListener('click', () => {
         if (solved) store.del(solvedKey(p)); else store.set(solvedKey(p), true);
         renderSidebar();
       });
-      li.addEventListener('click', () => selectProblem(p.id));
+      li.querySelector('.case-row').addEventListener('click', () => selectProblem(p.id));
       ul.appendChild(li);
     });
+    renderPicker();
+  }
+
+  // Phones: a <select> in the top bar stands in for the sidebar.
+  function renderPicker() {
+    const picker = $('#case-picker');
+    if (!picker) return;
+    picker.innerHTML = PROBLEMS.map((p) => {
+      const c = caseOf(p);
+      const label = c ? `Case ${c.number} · ${c.name}` : p.title;
+      return `<option value="${escapeHtml(p.id)}"${current && current.id === p.id ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    }).join('');
+  }
+
+  // Phones: three panes (Case, Code, Evidence), one at a time.
+  function setPane(name) {
+    document.body.dataset.pane = name;
+    document.querySelectorAll('#phone-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pane === name)));
+    if (name === 'code' && cm) cm.refresh();
   }
 
   function selectProblem(id) {
@@ -448,7 +489,13 @@ def _drill_run_one(args_json):
 
     currentPart = unlockedOf(p);
     const desc = $('#case-body');
-    desc.innerHTML = `<h1 id="problem-title">${escapeHtml(p.title)}</h1>` + renderMarkdown(p.description || '');
+    const c = caseOf(p);
+    const kicker = c ? [`Case ${c.number}`, p.title, p.difficulty] : [p.company, p.difficulty, partsOf(p) && `${partsOf(p).length} parts`];
+    desc.innerHTML =
+      `<header class="case-head"><h1 id="problem-title">${escapeHtml(c ? c.name : p.title)}</h1>` +
+      `<div class="case-kicker">${kicker.filter(Boolean).map(escapeHtml).join(' · ')}</div>` +
+      ((p.tags || []).length ? `<div class="case-tags">${p.tags.map(escapeHtml).join(' · ')}</div>` : '') +
+      `</header>` + renderMarkdown(p.description || '');
     tidyDescription(desc);
     if (partsOf(p)) {
       // The part tabs go after the shared prompt and before its folded sections.
@@ -467,17 +514,16 @@ def _drill_run_one(args_json):
   }
 
   function renderChips() {
-    const p = current;
-    const parts = partsOf(p);
-    const diff = (p.difficulty || '').toLowerCase();
-    $('#problem-chips').innerHTML =
-      (parts ? `<span class="chip part">Part ${currentPart} of ${parts.length}</span>` : '') +
-      (p.company ? `<span class="chip">${escapeHtml(p.company)}</span>` : '') +
-      (p.difficulty ? `<span class="chip ${diff}">${escapeHtml(p.difficulty)}</span>` : '') +
-      (p.tags || []).map((t) => `<span class="chip">${escapeHtml(t)}</span>`).join('');
+    // Difficulty and tags live in the case header; the toolbar keeps only the part.
+    const parts = partsOf(current);
+    $('#problem-chips').innerHTML = parts ? `<span class="chip part">Part ${currentPart} of ${parts.length}</span>` : '';
   }
 
-  // Tabs plus the current part's text. A locked part shows a lock, and its text isn't rendered.
+  const padlock = (n) =>
+    `<svg class="padlock" role="img" aria-label="Locked: pass Part ${n} first" viewBox="0 0 16 16">` +
+    `<path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1.5v8h-11V7H4zm2 0h4V5a2 2 0 0 0-4 0v2z"/></svg>`;
+
+  // Tabs plus the current part's text. A locked part shows a padlock, and its text isn't rendered.
   function renderPart() {
     renderChips();
     resetResults();
@@ -489,7 +535,7 @@ def _drill_run_one(args_json):
       const n = i + 1;
       if (n > unlocked) {
         return `<button type="button" role="tab" disabled aria-selected="false" title="Pass Part ${n - 1} to unlock">` +
-          `<span aria-hidden="true">🔒 </span>Part ${n}</button>`;
+          `Part ${n}${padlock(n - 1)}</button>`;
       }
       return `<button type="button" role="tab" data-part="${n}" aria-selected="${n === currentPart}"` +
         `${n === currentPart ? ' class="active"' : ''}>Part ${n} · ${escapeHtml(part.title)}</button>`;
@@ -572,7 +618,7 @@ def _drill_run_one(args_json):
         if (r.logs && r.logs.length) body += `<h4>print() output</h4><pre>${escapeHtml(r.logs.join('\n'))}</pre>`;
       }
       const name = parts && partOfTest(t) < part ? `Part ${partOfTest(t)} · ${t.name}` : t.name;
-      return `<details class="test"${open}>
+      return `<details class="test${open ? ' bad' : ''}"${open}>
         <summary><span class="badge ${r.status}">${label}</span><span class="t-name">${escapeHtml(name)}</span>${t.hidden ? '<span class="t-hidden">extra</span>' : ''}<span class="t-ms">${r.ms != null ? r.ms.toFixed(1) + ' ms' : ''}</span></summary>
         ${body ? `<div class="body">${body}</div>` : ''}
       </details>`;
@@ -616,6 +662,7 @@ def _drill_run_one(args_json):
     const part = currentPart;
     const tests = testsToRun(current, which, part);
     if (!tests.length) { $('#results-summary').textContent = 'This problem has no tests.'; return; }
+    if (isPhone() && document.body.dataset.pane === 'code') setPane('evidence');
     runTests(current, runnable(current, getCode()), tests, (results, done) => {
       renderResults(tests, results, done, which, part);
       refreshButtons();
@@ -681,6 +728,10 @@ def _drill_run_one(args_json):
     $('#timer-toggle').addEventListener('click', timerToggle);
     $('#timer-reset').addEventListener('click', timerReset);
     $('#problem-search').addEventListener('input', renderSidebar);
+    $('#search-box').hidden = PROBLEMS.length < 6;
+    $('#case-picker').addEventListener('change', (e) => { selectProblem(e.target.value); setPane('case'); });
+    document.querySelectorAll('#phone-tabs button').forEach((b) => b.addEventListener('click', () => setPane(b.dataset.pane)));
+    setPane('case');
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); e.shiftKey ? runAll() : runSamples(); }
     });
@@ -689,7 +740,7 @@ def _drill_run_one(args_json):
     createWorker(); // starts downloading Pyodide right away
 
     if (!PROBLEMS.length) {
-      $('#description').innerHTML = '<p class="muted">No problems registered. Add one in <code>problems/</code> and a &lt;script&gt; tag in index.html.</p>';
+      $('#case-body').innerHTML = '<p class="muted">No problems registered. Add one in <code>problems/</code> and a &lt;script&gt; tag in index.html.</p>';
       return;
     }
     selectProblem(location.hash.slice(1) || store.get('drill:last', PROBLEMS[0].id));
