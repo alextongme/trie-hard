@@ -195,6 +195,37 @@ TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□�
 - **Look:** unchanged. The only style change is the story's: red becomes the one accent, so the
   orange Run all tests button turns red.
 
+### The opening and the clue objects (Alex's idea, 2026-12-13, NOT BUILT)
+
+- **A title card on first visit:** you're about to embark on a journey; it tests your mind and what
+  you know about data structures and algorithms; are you ready? Turn your volume up. Alex writes the
+  final words. One button, "I'm ready". Return visits skip it.
+- **Then Chapter 1's opening plays full screen,** before the problem shows.
+- **Each problem is an object in the scene,** seen from Hardy's point of view: he finds it, looks
+  closer, sees it's a code, and it becomes the problem. One object per chapter, already in the panels:
+
+| Ch | The object | It becomes |
+|---|---|---|
+| 1 | the coat-check stubs and the alibi sheet | the timeline input |
+| 2 | Sal's ledger | the database calls |
+| 3 | Vic's manifest | the chain of command |
+| 4 | Eddie's sheet music | the notes to decode |
+
+The assistant's calls on it (open to Alex's correction):
+- **The "I'm ready" click is also what lets the sound play.** Browsers block autoplay with sound until
+  the visitor clicks something on the page.
+- **A small "skip the story" link** on the title card, and Skip on every video, for the recruiter who
+  only wants to see the code.
+- **The words and numbers on the object are HTML laid over the last frame, never baked into the
+  video.** AI video garbles text, and the object has to show the problem's real sample input.
+- **Every clip ends on a 2 to 3 second still close-up of the object.** The app holds that frame, the
+  readable text fades in over it, and it becomes the top of the problem pane.
+- **Point of view means Hardy's face is never generated,** so there's no face to keep consistent
+  across 13 clips, only his hands and his coat sleeve.
+- **Reduced motion:** no autoplay; the still and the text appear at once.
+- **A rule for step 2:** each problem's first sample input must be small enough to write on its
+  object (a few stubs, one ledger page, a short manifest, one line of music).
+
 ## Next
 
 1. ~~**Write all 13 panels**~~ Drafted above (2026-12-13); waiting on Alex's rewrite.
