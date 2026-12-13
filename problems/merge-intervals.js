@@ -14,9 +14,14 @@ Return the room's busy time as the fewest ranges that cover exactly the same min
 ## Examples
 
 ~~~
-merge([[1, 3], [2, 6], [8, 10], [15, 18]])  ->  [[1, 6], [8, 10], [15, 18]]
-merge([[4, 5], [1, 4]])                      ->  [[1, 5]]
-merge([[1, 10], [2, 3], [4, 5]])             ->  [[1, 10]]
+merge([[1, 3], [2, 6], [8, 10], [15, 18]])
+# -> [[1, 6], [8, 10], [15, 18]]
+
+merge([[4, 5], [1, 4]])
+# -> [[1, 5]]
+
+merge([[1, 10], [2, 3], [4, 5]])
+# -> [[1, 10]]
 ~~~
 
 ## Clarifications

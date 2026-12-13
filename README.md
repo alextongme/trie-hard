@@ -3,6 +3,15 @@
 A LeetCode-style Python practice page that runs entirely in the browser: no server, no account, no
 install. **Try it: [alextong.me/trie-hard](https://alextong.me/trie-hard?utm_source=github&utm_medium=bio&utm_campaign=evergreen&utm_content=footer)**
 
+## Why I built it
+
+I built this to practice interview problems I found on online forums but couldn't find on LeetCode.
+LeetCode only grades the problems it hosts, so I wrote the judge myself, then wrote each problem with
+tests I could trust.
+
+Those forum questions stay in my private copy. This public version ships with three classic problems
+written from scratch, so you can see how it works and add your own.
+
 ## Why there's no server
 
 The hard part of a coding-practice site is running strangers' code safely. A typical judge sends your
