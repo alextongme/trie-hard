@@ -143,6 +143,9 @@ inside it (the browser check uses both).
 
 ## 3. The story
 
+> **Replaced 2026-12-13 by `docs/story-plan.md`** (one murder story instead of three cases). The text
+> below is what `story.js` holds today, until the new story ships.
+
 ### Where it lives
 
 A new `story.js`, loaded after the problems and before `app.js`:
