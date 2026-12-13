@@ -192,6 +192,8 @@ TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□�
   social icons to the foot of the problem pane, the Pyodide note is already in the editor header. The
   "Finale: Locked" item goes, since the finale is Chapter 4's closing panel.
 - **Phones:** two screens (problem, editor) instead of three, with the bar on top.
+- **The timer goes** (Alex, 2026-12-13: "i dont think we need it"): the Start/Reset stopwatch in
+  the editor header, a mock-interview leftover from the first build.
 - **Look:** unchanged. The only style change is the story's: red becomes the one accent, so the
   orange Run all tests button turns red.
 
@@ -229,11 +231,17 @@ The assistant's calls on it (open to Alex's correction):
 ## Next
 
 1. ~~**Write all 13 panels**~~ Drafted above (2026-12-13); waiting on Alex's rewrite.
-2. **Design the four problems** to match the panels: LeetCode medium to hard, creative, each harder
-   than the last, each part foreshadowed by the panel before it. Decide which existing problems stay:
-   Tiny Database fits Chapter 2 (torn-out bets = rolled-back transactions) and Package Manager fits
-   Chapter 3 (chain of command = dependencies); Chapters 1 and 4 are new. Chord Namer has no chapter.
-   New problems follow README "Adding a problem" (oracle, a fast solution, and speed tests aimed at
-   real wrong answers in `tools/gen_tests.py`).
+2. **The four problems (Alex picked these 2026-12-13; Chapters 1 and 4 being built on branch
+   `root-problems`):**
+   - **Ch 1, Timeline (Medium, new):** `saw(name, place, start, end)` and `alibi(name)` (merge each
+     place's sightings) · `unaccounted(t)` (who has no sighting at minute t; binary search) ·
+     `liars()` (who was in two places at overlapping times; sweep). Ruby is never in the input.
+   - **Ch 2, Tiny Database (Medium, kept):** code and tests unchanged; only the intro paragraph moves
+     into Sal's ledger.
+   - **Ch 3, Package Manager (Hard, kept):** the same, intro moves into Vic's manifest.
+   - **Ch 4, Decoder (Hard, the hardest, new):** `learn(word, notes)` and `read(message)` (word
+     break) · `readings(message)` (every reading, sorted) · `?` notes the blood hides match any note
+     (a trie with branching). Every reading starts at the trie's root.
+   - **Chord Namer leaves the site** with the app changes (git history keeps it).
 3. **App changes:** build "The app" above (no sidebar, top bar, chapters locked in order), one spot
    color, and the finale becomes Chapter 4's closing panel. Update `.claude/judge-check.mjs` to match.
