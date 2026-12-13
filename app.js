@@ -8,9 +8,9 @@
   'use strict';
 
   const PROBLEMS = window.DRILLS || [];
-  const CASES = window.CASES || {};
+  const STORY = window.CHAPTERS || {};
   const $ = (sel) => document.querySelector(sel);
-  const caseOf = (p) => (p && CASES[p.id]) || null;
+  const chapterOf = (p) => (p && STORY[p.id]) || null;
   const isPhone = () => window.matchMedia('(max-width: 759px)').matches;
 
   // ---------- persistence ----------
@@ -26,7 +26,16 @@
   const codeKey = (p) => `drill:code:${p.id}`;
   const solvedKey = (p) => `drill:solved:${p.id}`;
   const unlockedKey = (p) => `drill:unlocked:${p.id}`;
-  const seenKey = (id, beat) => `drill:seen:${id}:${beat}`;
+  // The Root replaced an earlier story whose panels used drill:seen:, so its own panels still play once.
+  const seenKey = (id, beat) => `drill:seen-root:${id}:${beat}`;
+
+  // ---------- chapters (story.js) ----------
+  // The problems with a chapter in story.js, in story order. A chapter opens when every chapter
+  // before it is solved, and a solved chapter stays open.
+  const CHAPTERS = PROBLEMS.filter(chapterOf).sort((a, b) => chapterOf(a).number - chapterOf(b).number);
+  const isSolved = (p) => store.get(solvedKey(p), false);
+  const isOpen = (p) => { const i = CHAPTERS.indexOf(p); return i >= 0 && CHAPTERS.slice(0, i).every(isSolved); };
+  const frontier = () => CHAPTERS.find((p) => !isSolved(p)) || CHAPTERS[CHAPTERS.length - 1];
 
   // ---------- parts ----------
   // A problem can come in parts. Part k+1 unlocks when Run all passes on part k, and it runs
@@ -416,68 +425,35 @@ def _drill_run_one(args_json):
       : all.filter((t) => partOfTest(t) === part && !t.hidden);
   }
 
-  function renderCompanyFilter() {
-    const box = $('#company-filter');
-    if (!box) return;
-    const companies = [...new Set(PROBLEMS.map((p) => p.company).filter(Boolean))].sort();
-    if (companies.length < 2) { box.hidden = true; return; }
-    const selected = store.get('drill:company', '');
-    box.innerHTML = ['', ...companies].map((c) =>
-      `<button type="button" class="${c === selected ? 'active' : ''}" data-company="${escapeHtml(c)}">${c ? escapeHtml(c) : 'All'}</button>`
-    ).join('');
-    box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
-      store.set('drill:company', b.dataset.company);
-      renderSidebar();
-    }));
-  }
+  const lockIcon = (label) =>
+    `<svg class="padlock" role="img" aria-label="${label}" viewBox="0 0 16 16">` +
+    `<path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1.5v8h-11V7H4zm2 0h4V5a2 2 0 0 0-4 0v2z"/></svg>`;
 
-  function renderSidebar() {
-    renderCompanyFilter();
-    const ul = $('#problem-list');
-    ul.innerHTML = '';
-    const company = store.get('drill:company', '');
-    const words = $('#problem-search').value.toLowerCase().split(/\s+/).filter(Boolean);
-    const haystack = (p) => [p.title, p.id, p.company, p.difficulty, ...(p.tags || [])].join(' ').toLowerCase();
-    const shown = PROBLEMS.filter((p) => (!company || p.company === company) && words.every((w) => haystack(p).includes(w)));
-    if (!shown.length) ul.innerHTML = '<li class="empty muted">No matching problems.</li>';
-    shown.forEach((p) => {
-      const li = document.createElement('li');
-      li.dataset.id = p.id;
-      const active = current && current.id === p.id;
-      if (active) li.classList.add('active');
-      const solved = store.get(solvedKey(p), false);
-      const c = caseOf(p);
-      const parts = partsOf(p) && `${partsOf(p).length} parts`;
-      const sub = c ? [p.title, parts] : [p.company, p.difficulty, parts];
-      li.innerHTML =
-        `<button type="button" class="case-row"${active ? ' aria-current="true"' : ''}>` +
-        (c ? `<span class="c-num">Case ${c.number}</span> ` : '') +
-        `<span class="c-name">${escapeHtml(c ? c.name : p.title)}</span> ` +
-        `<span class="c-sub">${sub.filter(Boolean).map(escapeHtml).join(' · ')}</span>` +
-        (c && solved ? ' <span class="c-closed">Closed</span>' : '') +
-        `</button>` +
-        `<button type="button" class="done-toggle${solved ? ' on' : ''}" aria-pressed="${solved}" aria-label="Done: ${escapeHtml(p.title)}" title="${solved ? 'Done. Click to undo' : 'Mark done'}">✓</button>`;
-      li.querySelector('.done-toggle').addEventListener('click', () => {
-        if (solved) store.del(solvedKey(p)); else store.set(solvedKey(p), true);
-        renderSidebar();
-        if (current === p) renderStory();
-      });
-      li.querySelector('.case-row').addEventListener('click', () => selectProblem(p.id));
-      ul.appendChild(li);
-    });
-    renderPicker();
-    renderFinaleRow();
-  }
-
-  // Phones: a <select> in the top bar stands in for the sidebar.
-  function renderPicker() {
-    const picker = $('#case-picker');
-    if (!picker) return;
-    picker.innerHTML = PROBLEMS.map((p) => {
-      const c = caseOf(p);
-      const label = c ? `Case ${c.number} · ${c.name}` : p.title;
-      return `<option value="${escapeHtml(p.id)}"${current && current.id === p.id ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  // The top bar: one group per chapter, a label that opens it and one square per panel. A square
+  // fills once its panel is earned, and a click replays it. A locked chapter shows a padlock.
+  function renderTopbar() {
+    const nav = $('#chapters');
+    nav.innerHTML = CHAPTERS.map((p) => {
+      const c = chapterOf(p), open = isOpen(p), here = current === p;
+      const label = open
+        ? `<button type="button" class="ch-label" data-id="${p.id}"${here ? ' aria-current="page"' : ''} title="${escapeHtml(c.name)}">` +
+          `<span class="ch-word">Ch </span>${c.number}</button>`
+        : `<button type="button" class="ch-label" disabled title="Solve Chapter ${c.number - 1} to unlock">` +
+          `<span class="ch-word">Ch </span>${c.number}${lockIcon(`Locked: solve Chapter ${c.number - 1} first`)}</button>`;
+      const squares = beatsOf(p).map((b) => {
+        if (!open || !earned(p, b)) return '<span class="sq" aria-hidden="true"></span>';
+        const scene = escapeHtml(c.beats[b].scene);
+        return `<button type="button" class="sq on" data-id="${p.id}" data-beat="${b}" title="${scene}" ` +
+          `aria-label="Replay Chapter ${c.number}, ${beatName(b)}: ${scene}"></button>`;
+      }).join('');
+      return `<div class="chapter${here ? ' here' : ''}" role="group" aria-label="Chapter ${c.number}${open ? ': ' + escapeHtml(c.name) : ''}">` +
+        `${label}<span class="squares">${squares}</span></div>`;
     }).join('');
+    nav.querySelectorAll('.ch-label[data-id]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.id !== current.id) selectProblem(b.dataset.id);
+    }));
+    nav.querySelectorAll('.sq[data-beat]').forEach((s) => s.addEventListener('click', () =>
+      playBeat(CHAPTERS.find((p) => p.id === s.dataset.id), s.dataset.beat)));
   }
 
   // Phones: three panes (Case, Code, Evidence), one at a time.
@@ -487,8 +463,11 @@ def _drill_run_one(args_json):
     if (name === 'code' && cm) cm.refresh();
   }
 
-  function selectProblem(id) {
-    const p = PROBLEMS.find((x) => x.id === id) || PROBLEMS[0];
+  // A locked chapter doesn't open: the visitor lands on the first unsolved one instead. A ?beat=
+  // preview opens its chapter, locked or not.
+  function selectProblem(id, how = {}) {
+    let p = CHAPTERS.find((x) => x.id === id);
+    if (!p || (!how.preview && !isOpen(p))) p = frontier();
     if (!p) return;
     cancelRun();
     current = p;
@@ -497,14 +476,11 @@ def _drill_run_one(args_json):
 
     currentPart = unlockedOf(p);
     const desc = $('#case-body');
-    const c = caseOf(p);
-    if (c) { document.body.dataset.case = p.id; document.body.style.setProperty('--spot', c.spot); }
-    else { delete document.body.dataset.case; document.body.style.removeProperty('--spot'); }
-    const kicker = c ? [`Case ${c.number}`, p.title, p.difficulty] : [p.company, p.difficulty, partsOf(p) && `${partsOf(p).length} parts`];
+    const c = chapterOf(p);
+    const kicker = [`Chapter ${c.number}`, p.title, p.difficulty];
     desc.innerHTML =
-      (c ? '<div class="story-strip" role="group" aria-label="The story so far"></div>' : '') +
-      `<header class="case-head">${c ? '<div class="stamp" hidden>Case closed</div>' : ''}<h1 id="problem-title">${escapeHtml(c ? c.name : p.title)}</h1>` +
-      `<div class="case-kicker">${kicker.filter(Boolean).map(escapeHtml).join(' · ')}</div>` +
+      `<header class="case-head"><div class="stamp" hidden>Closed</div><h1 id="problem-title">${escapeHtml(c.name)}</h1>` +
+      `<div class="case-kicker">${kicker.map(escapeHtml).join(' · ')}</div>` +
       ((p.tags || []).length ? `<div class="case-tags">${p.tags.map(escapeHtml).join(' · ')}</div>` : '') +
       `</header>` + renderMarkdown(p.description || '');
     tidyDescription(desc);
@@ -521,9 +497,8 @@ def _drill_run_one(args_json):
     $('#harness-note').textContent = harnessOf(p) ? `· test harness (${p.entry}) runs hidden below your code` : '';
     if (cm) { cm.clearHistory(); cm.focus(); }
 
-    renderSidebar();
     renderStory();
-    if (c && !store.locked && !store.get(seenKey(p.id, 'open'), false)) playBeat(p, 'open');
+    if (!store.locked && !store.get(seenKey(p.id, 'open'), false)) playBeat(p, 'open');
   }
 
   function renderChips() {
@@ -532,9 +507,7 @@ def _drill_run_one(args_json):
     $('#problem-chips').innerHTML = parts ? `<span class="chip part">Part ${currentPart} of ${parts.length}</span>` : '';
   }
 
-  const padlock = (n) =>
-    `<svg class="padlock" role="img" aria-label="Locked: pass Part ${n} first" viewBox="0 0 16 16">` +
-    `<path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1.5v8h-11V7H4zm2 0h4V5a2 2 0 0 0-4 0v2z"/></svg>`;
+  const padlock = (n) => lockIcon(`Locked: pass Part ${n} first`);
 
   // Tabs plus the current part's text. A locked part shows a padlock, and its text isn't rendered.
   function renderPart() {
@@ -649,15 +622,14 @@ def _drill_run_one(args_json):
       if (fresh) {
         refreshTabs();
         renderStory();
-        if (caseOf(current) && !store.get(seenKey(current.id, `part-${next}`), false)) playBeat(current, `part-${next}`, { unlock: true });
+        if (!store.get(seenKey(current.id, `part-${next}`), false)) playBeat(current, `part-${next}`, { unlock: true });
       }
       return;
     }
     if (parts) summary.insertAdjacentText('beforeend', ` · all ${parts.length} parts solved`);
-    const fresh = !store.get(solvedKey(current), false);
+    const fresh = !isSolved(current);
     store.set(solvedKey(current), true);
-    renderSidebar();
-    if (caseOf(current)) caseClosed(current, fresh);
+    chapterSolved(current, fresh);
   }
 
   // Unlock the next tab in place, without re-rendering the part text or clearing the results.
@@ -707,22 +679,6 @@ def _drill_run_one(args_json):
     resetArmed = setTimeout(() => { resetArmed = null; btn.textContent = 'Reset code'; }, 3000);
   }
 
-  // ---------- timer ----------
-  let timerStart = null, timerAccum = 0, timerTick = null;
-  function fmtTime(ms) {
-    const s = Math.floor(ms / 1000);
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    const mm = String(m).padStart(2, '0'), ss = String(sec).padStart(2, '0');
-    return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-  }
-  function timerRender() { $('#timer-display').textContent = fmtTime(timerAccum + (timerStart ? Date.now() - timerStart : 0)); }
-  function timerToggle() {
-    if (timerStart) { timerAccum += Date.now() - timerStart; timerStart = null; clearInterval(timerTick); $('#timer-toggle').textContent = 'Start'; $('#timer-display').classList.remove('running'); }
-    else { timerStart = Date.now(); timerTick = setInterval(timerRender, 500); $('#timer-toggle').textContent = 'Pause'; $('#timer-display').classList.add('running'); }
-    timerRender();
-  }
-  function timerReset() { if (timerStart) timerToggle(); timerAccum = 0; timerRender(); }
-
   // ---------- resizable gutter ----------
   function makeGutter() {
     const gutter = $('#gutter'), desc = $('#description');
@@ -737,92 +693,62 @@ def _drill_run_one(args_json):
     window.addEventListener('mouseup', () => { dragging = false; gutter.classList.remove('dragging'); });
   }
 
-  // ---------- story (story.js: each problem is a case, each part a chapter) ----------
-  // A beat plays once: open on the first visit, part-k when part k unlocks, closed when the last part
-  // passes, and the finale when every case is closed. The strip on the case file replays earned beats.
-  const FINALE = window.FINALE || null;
+  // ---------- story (story.js: each chapter is a problem, and each part unlock plays a panel) ----------
+  // A beat plays once: open when the chapter first opens, part-k when part k unlocks, and closed when
+  // the last chapter's last part passes. The top bar replays earned beats.
   const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const storyCases = () => PROBLEMS.filter((p) => caseOf(p));
-  const allClosed = () => storyCases().length > 0 && storyCases().every((p) => store.get(solvedKey(p), false));
   const partCount = (p) => (partsOf(p) || []).length || 1;
 
   function beatsOf(p) {
-    const c = caseOf(p);
-    if (!c) return [];
+    const c = chapterOf(p);
     const middle = Array.from({ length: partCount(p) - 1 }, (_, i) => `part-${i + 2}`);
     return ['open', ...middle, 'closed'].filter((b) => c.beats && c.beats[b]);
   }
   function earned(p, beat) {
     if (beat === 'open') return true;
-    if (beat === 'closed') return store.get(solvedKey(p), false);
+    if (beat === 'closed') return isSolved(p);
     return unlockedOf(p) >= Number(beat.slice(5));
   }
-  const beatName = (beat) => (beat === 'open' ? 'the opening' : beat === 'closed' ? 'the closing' : `Part ${beat.slice(5)}`);
+  const beatName = (beat) => (beat === 'open' ? 'the opening' : beat === 'closed' ? 'the ending' : `Part ${beat.slice(5)}`);
   const beatAction = (beat) => (beat === 'open' ? 'Open the file' : beat === 'closed' ? 'Close the file' : `Read Part ${beat.slice(5)}`);
 
-  // The strip (one slot per beat), the stamp, and the finale row in the sidebar.
+  // The top bar and the stamp.
   function renderStory() {
-    renderFinaleRow();
-    const p = current, c = caseOf(p);
-    const strip = $('#case-body .story-strip');
-    if (!c || !strip) return;
-    strip.innerHTML = beatsOf(p).map((b) => {
-      const entry = c.beats[b];
-      if (!earned(p, b)) {
-        return `<button type="button" class="slot" disabled>${padlock(b === 'closed' ? partCount(p) : Number(b.slice(5)) - 1)}</button>`;
-      }
-      return `<button type="button" class="slot" data-beat="${b}" aria-label="Replay ${beatName(b)}: ${escapeHtml(entry.scene)}">` +
-        (entry.still ? `<img src="${escapeHtml(entry.still)}" alt="">` : `<span class="slot-scene" aria-hidden="true">${escapeHtml(entry.scene)}</span>`) +
-        `</button>`;
-    }).join('');
-    strip.querySelectorAll('.slot[data-beat]').forEach((s) => s.addEventListener('click', () => playBeat(p, s.dataset.beat)));
+    renderTopbar();
     const stamp = $('#case-body .stamp');
-    if (stamp) stamp.hidden = !store.get(solvedKey(p), false);
+    if (stamp) stamp.hidden = !isSolved(current);
   }
 
-  function renderFinaleRow() {
-    const row = $('#finale-row');
-    if (!FINALE || !storyCases().length) { row.innerHTML = ''; return; }
-    const open = allClosed();
-    row.innerHTML =
-      `<button type="button" class="case-row finale"${open ? '' : ' disabled'}>` +
-      `<span class="c-num">Finale</span> <span class="c-name">${open ? escapeHtml(FINALE.name) : 'Locked'}</span> ` +
-      `<span class="c-sub">${open ? 'Replay the last panel' : `Close all ${storyCases().length} cases`}</span>` +
-      (open ? '' : `<svg class="padlock" role="img" aria-label="Locked: close every case first" viewBox="0 0 16 16"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1.5v8h-11V7H4zm2 0h4V5a2 2 0 0 0-4 0v2z"/></svg>`) +
-      `</button>`;
-    if (open) row.querySelector('button').addEventListener('click', () => playFinale());
-  }
-
-  // The last part passed: the stamp slams onto the case file, then the closing panel plays.
-  function caseClosed(p, fresh) {
+  // The last part passed: the stamp slams onto the case file. The last chapter then plays its ending;
+  // any other chapter, solved for the first time, hands over to the next: its opening panel, then the
+  // chapter itself.
+  function chapterSolved(p, fresh) {
     renderStory();
     const stamp = $('#case-body .stamp');
     if (fresh && stamp) {
       $('#description').scrollTop = 0;
       if (!reduceMotion()) { stamp.classList.remove('slam'); void stamp.offsetWidth; stamp.classList.add('slam'); }
     }
+    const next = CHAPTERS[CHAPTERS.indexOf(p) + 1];
     const play = () => {
-      if (!store.get(seenKey(p.id, 'closed'), false)) playBeat(p, 'closed');
-      else maybeFinale();
+      if (!next) { if (!store.get(seenKey(p.id, 'closed'), false)) playBeat(p, 'closed'); }
+      else if (fresh) playBeat(next, 'open', { then: () => selectProblem(next.id) }) || selectProblem(next.id);
     };
     if (fresh && !reduceMotion()) setTimeout(play, 450); else play();
   }
 
-  function maybeFinale() {
-    if (FINALE && allClosed() && !store.get(seenKey('finale', 'open'), false)) setTimeout(() => playFinale(), reduceMotion() ? 0 : 250);
-  }
-
+  // Opens a beat's panel; false if there's no such beat or a panel is already open.
   function playBeat(p, beat, how = {}) {
-    const c = caseOf(p);
+    const c = chapterOf(p);
     const entry = c && c.beats && c.beats[beat];
-    if (!entry || $('#story').open) return;
+    if (!entry || $('#story').open) return false;
     store.set(seenKey(p.id, beat), true);
     const part = beat.startsWith('part-') ? Number(beat.slice(5)) : 0;
     openPanel(entry, {
-      spot: c.spot,
       action: beatAction(beat),
       onClose(acted) {
         if (how.preview) { store.locked = false; return; }
+        if (how.then) { how.then(); return; }
         if (part && current === p) {
           if (acted) {
             selectPart(part);
@@ -834,29 +760,18 @@ def _drill_run_one(args_json):
           }
           if (acted || how.unlock) scrambleTab(part);
         }
-        if (beat === 'closed') maybeFinale();
       },
     });
+    return true;
   }
 
-  function playFinale(how = {}) {
-    if (!FINALE || $('#story').open) return;
-    store.set(seenKey('finale', 'open'), true);
-    openPanel(FINALE, {
-      spot: null,
-      action: 'Close',
-      onClose() { if (how.preview) store.locked = false; renderFinaleRow(); },
-    });
-  }
-
-  // ?beat=tiny-db/part-2 (or ?beat=finale) opens that panel straight away. Nothing is stored until it closes.
+  // ?beat=timeline/part-2 opens that panel straight away, locked or not. Nothing is stored until it closes.
   function previewBeat() {
     const want = new URLSearchParams(location.search).get('beat');
     if (!want) return null;
-    if (want === 'finale') return FINALE ? { finale: true } : null;
     const [id, beat] = want.split('/');
-    const p = PROBLEMS.find((x) => x.id === id);
-    return p && caseOf(p) && caseOf(p).beats && caseOf(p).beats[beat] ? { p, beat } : null;
+    const p = CHAPTERS.find((x) => x.id === id);
+    return p && chapterOf(p).beats[beat] ? { p, beat } : null;
   }
 
   // ---------- the panel (a native <dialog>) ----------
@@ -870,7 +785,6 @@ def _drill_run_one(args_json):
     const frame = dialog.querySelector('.story-frame');
     const fill = entry.video ? 'video' : entry.still ? 'still' : 'text';
     frame.dataset.fill = fill;
-    if (opts.spot) dialog.style.setProperty('--spot', opts.spot); else dialog.style.setProperty('--spot', 'var(--paper)');
     $('#story-scene').textContent = entry.scene || '';
     const img = dialog.querySelector('.story-still');
     img.hidden = fill !== 'still';
@@ -975,30 +889,34 @@ def _drill_run_one(args_json):
     $('#btn-run').addEventListener('click', runSamples);
     $('#btn-run-all').addEventListener('click', runAll);
     $('#btn-reset').addEventListener('click', resetCode);
-    $('#timer-toggle').addEventListener('click', timerToggle);
-    $('#timer-reset').addEventListener('click', timerReset);
-    $('#problem-search').addEventListener('input', renderSidebar);
-    $('#search-box').hidden = PROBLEMS.length < 6;
-    $('#case-picker').addEventListener('change', (e) => { selectProblem(e.target.value); setPane('case'); });
     document.querySelectorAll('#phone-tabs button').forEach((b) => b.addEventListener('click', () => setPane(b.dataset.pane)));
     setPane('case');
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); e.shiftKey ? runAll() : runSamples(); }
     });
-    window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && current && id !== current.id) selectProblem(id); });
+    // A hash naming a locked chapter puts the hash back instead of opening it.
+    window.addEventListener('hashchange', () => {
+      const id = location.hash.slice(1);
+      if (!id || !current || id === current.id) return;
+      const p = CHAPTERS.find((x) => x.id === id);
+      if (p && isOpen(p)) selectProblem(id); else location.hash = current.id;
+    });
 
     createWorker(); // starts downloading Pyodide right away
     wireStory();
 
-    if (!PROBLEMS.length) {
-      $('#case-body').innerHTML = '<p class="muted">No problems registered. Add one in <code>problems/</code> and a &lt;script&gt; tag in index.html.</p>';
+    if (!CHAPTERS.length) {
+      $('#case-body').innerHTML = '<p class="muted">No chapters. Add a problem in <code>problems/</code>, its &lt;script&gt; tags in index.html, and its chapter in story.js.</p>';
       return;
     }
     const preview = previewBeat();
-    if (preview) store.locked = true;
-    selectProblem(preview && preview.p ? preview.p.id : location.hash.slice(1) || store.get('drill:last', PROBLEMS[0].id));
-    if (preview && preview.p) playBeat(preview.p, preview.beat, { preview: true });
-    else if (preview) playFinale({ preview: true });
+    if (preview) {
+      store.locked = true;
+      selectProblem(preview.p.id, { preview: true });
+      playBeat(preview.p, preview.beat, { preview: true });
+    } else {
+      selectProblem(location.hash.slice(1) || store.get('drill:last', ''));
+    }
   }
 
   boot();

@@ -9,9 +9,10 @@ I built this to practice interview problems I found on online forums but couldn'
 LeetCode only grades the problems it hosts, so I wrote the judge myself, then wrote each problem with
 tests I could trust.
 
-Those forum questions stay in my private copy. The three problems here are my own, written from
-scratch, and none of them is on LeetCode: a key-value database with transactions, a package manager,
-and a chord namer.
+Those forum questions stay in my private copy. The four problems here are my own, written from
+scratch, and none of them is on LeetCode: an alibi timeline, a key-value database with transactions,
+a package manager, and a decoder for a message written in notes. They are the four chapters of one
+noir story, *The Root*, and they get harder as it goes.
 
 ## Problems come in parts
 
@@ -23,8 +24,8 @@ change the code you just wrote. Each problem here works the same way:
   `AttributeError`.
 - **Run all runs the earlier parts' tests again,** labelled `Part 1 · ...`, so a change that breaks
   something you already had shows up right away.
-- **A problem counts as solved when its last part passes.** Unlocks are saved in the browser, and
-  locked parts stay hidden until you get there.
+- **A problem counts as solved when its last part passes,** and that opens the next chapter. Unlocks
+  are saved in the browser, and locked parts stay hidden until you get there.
 
 ## Why there's no server
 
@@ -61,14 +62,18 @@ is written exactly as you would paste it into the editor, and runs with the same
 
 | Wrong answer | Caught by | What happens |
 |---|---|---|
+| Each sighting walks every run built so far | Timeline, Part 1 | 50,000 sightings of one man run past 5 s |
+| `unaccounted` looks at every sighting | Timeline, Part 2 | 20,000 questions about 20 people run past 5 s |
+| `liars` compares every pair of sightings | Timeline, Part 3 | 60,000 sightings run past 5 s |
+| `liars` sorts, then compares each with every later overlap | Timeline, Part 3 | the same 60,000 sightings run past 5 s: Sal's 20,000 all overlap, one inside the next |
 | `count` looks at every value | Tiny Database, Part 2 | 50,000 keys and 100,000 calls run past 5 s |
 | `begin` copies the whole database | Tiny Database, Part 3 | 25,000 transactions on 100,000 keys run past 5 s |
 | A recursive `install` | Package Manager, Part 1 | a chain of 50,000 packages raises `RecursionError` |
 | `remove` checks every installed package | Package Manager, Part 2 | installing and removing 20,000 apps runs past 5 s |
-
-Since Run all repeats the earlier parts, their answers must stay right under the later rules too. In
-Chord Namer, Parts 1 and 2 promise the first note is the root, so the generator checks every one of
-their tests against Part 3's rules as well.
+| `read` tries every split without remembering dead ends | Decoder, Part 1 | 200 notes that almost decode run past 5 s |
+| `readings` backtracks without marking dead ends | Decoder, Part 2 | 81 notes with over a trillion dead ends run past 5 s |
+| Every way to fill in the blood is tried | Decoder, Part 3 | 25 hidden notes are 7²⁵ messages, past 5 s |
+| Every code is checked at every position | Decoder, Part 3 | 50,000 codes against a 300-note message run past 5 s |
 
 ```bash
 python3 tools/gen_tests.py
@@ -106,7 +111,8 @@ browser caches it. The editor ([CodeMirror](https://codemirror.net/5/)) and the 
 2. Add reference solutions under `tools/solutions/<slug>/` (an `oracle.py` and at least one fast one)
    and a generator to `tools/gen_tests.py` that writes `problems/<slug>.tests.js`. Each test's `input`
    is the list of positional arguments, and its `part` says which part it belongs to.
-3. Add both `<script>` tags to `index.html`, tests first.
+3. Add both `<script>` tags to `index.html`, tests first, and give the problem a chapter in `story.js`:
+   the page shows only problems that have one.
 
 Descriptions fold their **Clarifications**, **Tests** and **Interview follow-ups** sections. An answer
 written as a `>` blockquote under a follow-up's bullet is hidden behind an **Answer** toggle.
