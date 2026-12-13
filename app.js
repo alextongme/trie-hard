@@ -211,10 +211,12 @@ def _drill_run_one(args_json):
       const m = e.data;
       if (m.type === 'ready') {
         pyReady = true;
+        $('#py-loading').hidden = true;
         setRuntimeStatus(`Python ${m.python} · Pyodide ${m.pyodide}`, 'ready');
         refreshButtons();
       } else if (m.type === 'init-error') {
         setRuntimeStatus('Python failed to load', 'error');
+        $('#py-loading').hidden = true;
         const s = $('#results-summary');
         s.className = 'fail';
         s.textContent = `Couldn't load the Python runtime from the CDN — are you online? (${m.message})`;
@@ -445,10 +447,8 @@ def _drill_run_one(args_json):
     store.set('drill:last', p.id);
 
     currentPart = unlockedOf(p);
-    $('#problem-title').textContent = p.title;
-
-    const desc = $('#description');
-    desc.innerHTML = `<h1>${escapeHtml(p.title)}</h1>` + renderMarkdown(p.description || '');
+    const desc = $('#case-body');
+    desc.innerHTML = `<h1 id="problem-title">${escapeHtml(p.title)}</h1>` + renderMarkdown(p.description || '');
     tidyDescription(desc);
     if (partsOf(p)) {
       // The part tabs go after the shared prompt and before its folded sections.
@@ -457,7 +457,7 @@ def _drill_run_one(args_json):
       desc.insertBefore(box, desc.querySelector(':scope > details.fold'));
     }
     renderPart();
-    desc.scrollTop = 0;
+    $('#description').scrollTop = 0;
 
     setCode(withoutHarness(p, store.get(codeKey(p), stubOf(p))));
     $('#harness-note').textContent = harnessOf(p) ? `· test harness (${p.entry}) runs hidden below your code` : '';
