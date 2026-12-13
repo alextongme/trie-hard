@@ -9,9 +9,10 @@ I built this to practice interview problems I found on online forums but couldn'
 LeetCode only grades the problems it hosts, so I wrote the judge myself, then wrote each problem with
 tests I could trust.
 
-Those forum questions stay in my private copy. The three problems here are my own, written from
-scratch, and none of them is on LeetCode: a key-value database with transactions, a package manager,
-and a chord namer.
+Those forum questions stay in my private copy. The four problems here are my own, written from
+scratch, and none of them is on LeetCode: an alibi timeline, a key-value database with transactions,
+a package manager, and a decoder for a message written in notes. They are the four chapters of one
+noir story, *The Root*, and they get harder as it goes.
 
 ## Problems come in parts
 
@@ -23,8 +24,8 @@ change the code you just wrote. Each problem here works the same way:
   `AttributeError`.
 - **Run all runs the earlier parts' tests again,** labelled `Part 1 · ...`, so a change that breaks
   something you already had shows up right away.
-- **A problem counts as solved when its last part passes.** Unlocks are saved in the browser, and
-  locked parts stay hidden until you get there.
+- **A problem counts as solved when its last part passes,** and that opens the next chapter. Unlocks
+  are saved in the browser, and locked parts stay hidden until you get there.
 
 ## Why there's no server
 
@@ -74,10 +75,6 @@ is written exactly as you would paste it into the editor, and runs with the same
 | Every way to fill in the blood is tried | Decoder, Part 3 | 25 hidden notes are 7²⁵ messages, past 5 s |
 | Every code is checked at every position | Decoder, Part 3 | 50,000 codes against a 300-note message run past 5 s |
 
-Since Run all repeats the earlier parts, their answers must stay right under the later rules too. In
-Chord Namer, Parts 1 and 2 promise the first note is the root, so the generator checks every one of
-their tests against Part 3's rules as well.
-
 ```bash
 python3 tools/gen_tests.py
 ```
@@ -114,7 +111,8 @@ browser caches it. The editor ([CodeMirror](https://codemirror.net/5/)) and the 
 2. Add reference solutions under `tools/solutions/<slug>/` (an `oracle.py` and at least one fast one)
    and a generator to `tools/gen_tests.py` that writes `problems/<slug>.tests.js`. Each test's `input`
    is the list of positional arguments, and its `part` says which part it belongs to.
-3. Add both `<script>` tags to `index.html`, tests first.
+3. Add both `<script>` tags to `index.html`, tests first, and give the problem a chapter in `story.js`:
+   the page shows only problems that have one.
 
 Descriptions fold their **Clarifications**, **Tests** and **Interview follow-ups** sections. An answer
 written as a `>` blockquote under a follow-up's bullet is hidden behind an **Answer** toggle.

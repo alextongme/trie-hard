@@ -1,96 +1,102 @@
-/* The story. Each problem is a case and each part a chapter; a beat plays when a part unlocks.
+/* The story: The Root, one murder in four chapters. Each chapter is one problem, and each of its parts
+ * plays a panel when it unlocks.
  *
- * Beats per case: open (first visit), part-2 and part-3 (when that part unlocks), closed (last part
- * passes). The finale plays once every case here is closed.
+ * DRAFT: the panel text is the assistant's draft from docs/story-plan.md, until Alex's rewrite.
+ *
+ * Chapters open in order (number): a chapter opens when every chapter before it is solved, and a
+ * solved chapter stays open. Beats per chapter: open (the chapter opens), part-2 and part-3 (that part
+ * unlocks). Only the last chapter has closed (its last part passes); the others end on the stamp, and
+ * the next chapter's opening carries the story on.
  *
  * still and video start as null, which shows the designed text panel (the scene line over rain).
- * To add art: put the file at media/<case-id>/<beat>.webp (or .mp4; the finale is media/finale/open.*)
- * and set the path on that beat. Nothing else changes: the frame is 16:9 either way.
- * Preview any beat without touching progress: index.html?beat=tiny-db/part-2 (or ?beat=finale).
- *
- * A problem with no entry here still works: it plays as a plain case file with no panels.
+ * To add art: put the file at media/<chapter-id>/<beat>.webp (or .mp4) and set the path on that beat.
+ * Nothing else changes: the frame is 16:9 either way.
+ * Preview any beat, locked or not, without touching progress: index.html?beat=timeline/part-2.
  */
-window.CASES = {
+window.CHAPTERS = {
+  timeline: {
+    number: 1, name: 'Blood on the Keys',
+    beats: {
+      open: {
+        scene: 'The Blue Note. 2 a.m.',
+        text: 'Eddie Kane played the Blue Note for eleven years. Tonight somebody broke all ten of his fingers, then put a bullet in him to stop the screaming. Ruby finds me at my desk at half past two, three drinks past sober. Red dress, dry eyes, a roll of cash bigger than what I owe Sal. “He died at ten past two,” she says, like she was watching the clock. “Find out who was where.”',
+        still: null, video: null,
+      },
+      'part-2': {
+        scene: 'The Blue Note. 3 a.m.',
+        text: 'The cops took an envelope from Sal and called it a robbery, so the clock is mine. Every alibi is a slice of it. The bartender was pouring from one to two. The drummer was in the alley with a needle from ten to two till half past. Sal was in his office all night, he says. I lay the slices side by side and look for the minutes nobody covers. Ruby I don’t write down. She’s paying.',
+        still: null, video: null,
+      },
+      'part-3': {
+        scene: 'The coat check. 4 a.m.',
+        text: 'The coat-check girl is nineteen and would sell her mother for twenty bucks. I give her forty. She finds a stub: Sal’s coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he never left his office. Somebody was in two places at once tonight. Ruby reads the stub over my shoulder and says “Sal” before I do.',
+        still: null, video: null,
+      },
+    },
+  },
   'tiny-db': {
-    number: 1, name: 'The Cooked Books', spot: '#FF2A1F',
+    number: 2, name: 'The Cooked Books',
     beats: {
       open: {
         scene: 'Sal’s Gym, Ninth Street. 11 p.m.',
-        text: 'Sal Moretti runs a boxing gym and a betting book, and only one of them makes money. Tonight his best fighter goes down in the fourth. Before I read Sal’s ledger, I start one of my own: every name, every bet, and a way to scratch one out.',
+        text: 'Sal Moretti owns the Blue Note, a boxing gym, and four thousand dollars of me. Eddie kept Sal’s books in his head, and now Eddie’s head has a hole in it. All that’s left is a paper ledger behind the heavy bag. My name is on page six. Before I read Sal’s book, I start one of my own: every name, every bet, and a way to scratch one out. I know whose name I’d start with.',
         still: null, video: null,
       },
       'part-2': {
         scene: 'My office. Midnight.',
-        text: 'Ruby does Sal’s numbers. Ruby also does a red dress like it’s a crime, and in this town it might be. She leans on my desk and lets me look. “Don’t read the bets, detective. Count them. Count who’s betting on the bum.”',
+        text: 'Ruby comes up my stairs with a bottle and her shoes in her hand. “Don’t read the bets, detective. Count who’s betting on the bum.” We count. Then we stop counting, and neither of us pretends it’s about the case. Somewhere in the dark I tell her I’ll lean on Sal at six. She’s asleep when I go, or she’s good at looking it.',
         still: null, video: null,
       },
       'part-3': {
-        scene: 'My office. 3 a.m.',
-        text: 'Four hundred bets on the bum, and every one is gone by morning. Somebody opens the book, writes, and tears the page out before the ink dries. Ruby says she doesn’t know who. Her lipstick on my glass says she does.',
-        still: null, video: null,
-      },
-      closed: {
-        scene: 'Union Station. The last train.',
-        text: 'Every torn page leads back to one pen. Sal goes down in the first. Ruby leaves on the midnight train with my umbrella and most of my good sense.',
+        scene: 'Sal’s Gym. 6 a.m.',
+        text: 'Somebody got there first. Sal is hanging from the ring ropes with his hands still taped; he went down swinging. His shoes are on the canvas under him, next to the ledger. Four hundred bets on the bum, every one written in and torn out before the ink was dry. Somebody kept opening this book and changing their mind. I told one person I’d be here at six.',
         still: null, video: null,
       },
     },
   },
   'package-manager': {
-    number: 2, name: 'Pier Nine', spot: '#FF8A1F',
+    number: 3, name: 'Pier Nine',
     beats: {
       open: {
         scene: 'Pier Nine. 2 a.m.',
-        text: 'Crates come off the boats at Pier Nine and nobody signs for them. Every crate needs a man, and every man needs a boss. You don’t get to the boss without going through his men first, in order.',
+        text: 'Sal’s money goes out at Pier Nine and comes back as heroin, the kind that kept Eddie’s hands steady through the last set. Ruby swore he was clean. Nobody signs for the crates, except somebody always signs. Every crate has a man, and every man has a boss. You don’t get to a boss without going through his men first, in order.',
         still: null, video: null,
       },
       'part-2': {
-        scene: 'The night ferry.',
-        text: 'Marisol runs the night ferry and laughs like she’s already been paid. She tells me how to take the ring apart. Pull a boss, and the muscle that only worked for him walks too. “Pull one somebody still needs, sugar, and the whole pier comes for you.”',
+        scene: 'The end of the dock.',
+        text: 'Vic finds me before I find his boss. He’s the kind of big that blocks out the moon. He takes my right hand first, the one I write with, and explains the pier while he works: pull a boss, and the men who only answered to him walk. “Pull one somebody still needs, and the whole pier comes for you.” He’s whistling Ruby’s closing number when he rolls me into the water.',
         still: null, video: null,
       },
       'part-3': {
-        scene: 'The harbormaster’s office. 4 a.m.',
-        text: 'Then the paper stops making sense. Vic answers to Lou, and Lou answers to Vic. A circle with no top, drawn that way so nobody ever takes the fall. Nobody signs that kind of paper in this town again.',
-        still: null, video: null,
-      },
-      closed: {
-        scene: 'The ferry, lights off.',
-        text: 'The circle breaks where the money crosses. Pier Nine goes quiet. Marisol’s ferry leaves with its lights off, and I’m on it.',
+        scene: 'Under Pier Nine. 4 a.m.',
+        text: 'I come up under the pilings with a mouthful of harbor, three broken fingers, and Vic’s manifest still in my coat. The chain doesn’t end. Vic answers to Lou, Lou answers to the ship, and the ship answers to Vic, drawn in a circle so nobody’s ever on top. Somebody is. In Null Harbor nobody says his name. They call him the Root.',
         still: null, video: null,
       },
     },
   },
-  'chord-namer': {
-    number: 3, name: 'The Blue Note', spot: '#4D82FF',
+  decoder: {
+    number: 4, name: 'The Root',
     beats: {
       open: {
-        scene: 'The Blue Note. Last set.',
-        text: 'The piano player at the Blue Note died at the keys with his last chord still ringing. Lila sings there, in a blue dress that brings its own spotlight. She swears he was talking to her, and the chords were the words.',
+        scene: 'The Blue Note. Closed for mourning.',
+        text: 'Eddie didn’t die quiet. His last chord is still on the stand in his own hand: a row of notes, no spaces, no bar lines. Notes for letters. Eddie taught one person to read his shorthand. She asks me for the page “for the funeral,” with her hand on my belt. I keep it. Somewhere in here is a name.',
         still: null, video: null,
       },
       'part-2': {
-        scene: 'The Blue Note. After hours.',
-        text: 'Three notes were the easy part. Lila hums the second set: four notes, darker, some of them doubled. “He only played sevenths when he was scared.” She stands close enough that I can taste the gin.',
+        scene: 'My office. Rain.',
+        text: 'The notes split more ways than a dead man’s money. Cut them here and it’s a street; cut them there and it’s a threat. Every cut makes a different sentence, and only one of them is a confession. I write them all down left-handed, with a fifth of rye for the fingers. Eddie was careful. He’d have made sure only one of them made sense.',
         still: null, video: null,
       },
       'part-3': {
-        scene: 'The dead man’s piano.',
-        text: 'The last page of his music is upside down. The lowest note isn’t the root anymore. He hid the name in the bass line.',
+        scene: 'The Blue Note. The piano.',
+        text: 'The last bar is under the blood. Eddie bled on three keys, and the notes under them could be anything. I sit at a dead man’s piano with the lights off and his blood under my good hand, trying every key it could hide, one name at a time, until only one name fits.',
         still: null, video: null,
       },
       closed: {
-        scene: 'Outside the Blue Note. Rain.',
-        text: 'The bass line spells a name, and it isn’t Lila’s. She kisses me once, for the trouble, and she’s gone before the record stops.',
+        scene: 'The roof of the Calder Hotel. Rain.',
+        text: 'R-U-B-Y. I never wrote her down. She’s on the Calder roof in the red dress, like she knew I’d read it tonight. “Eddie was going to sing to the feds, detective. In this town, only one of us sings.” She opens her purse. I don’t wait to find out what’s in it. The red dress goes over the edge. In the morning there’s no body on the street. To be continued.',
         still: null, video: null,
       },
     },
   },
-};
-
-window.FINALE = {
-  name: 'The Root',
-  scene: 'The top of the tree. Midnight.',
-  text: 'One pen, one pier, one piano. Every line I pulled runs up the same tree to the same man at the top. In Null Harbor they call him the Root. Tonight I pay him a visit. To be continued.',
-  still: null, video: null,
 };

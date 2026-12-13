@@ -1,8 +1,9 @@
-# Trie Hard: one story, a murder (outline agreed 2026-12-13, NOT BUILT)
+# Trie Hard: one story, a murder (outline agreed 2026-12-13, mostly built on branch `root-problems`)
 
 Pick-up file for a fresh session. Live state: `main` has the noir redesign (Phases 1 and 2 of
-`docs/noir-plan.md`) with the old three-case story in `story.js`. This outline replaces that story;
-nothing below is built yet.
+`docs/noir-plan.md`) with the old three-case story in `story.js`. This outline replaces that story.
+Branch `root-problems` (not merged) has the four problems, the app layout, and the draft panels in
+`story.js`. Still to build: the title card, the opening video, and the Chapter 2 and 3 intros.
 
 ## What Alex decided (2026-12-13)
 
@@ -166,7 +167,7 @@ the blood hides.
 | 10 | Ruby wants Eddie's page, and she can read his shorthand | she knows it names her |
 | 12 | the blood on the keys from panel 1 hides the last notes | the Chapter 4 Part 3 problem |
 
-## The app (layout agreed 2026-12-13, NOT BUILT)
+## The app (layout agreed 2026-12-13, built on `root-problems`)
 
 ```
 TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□□        ← alextong.me
@@ -197,7 +198,7 @@ TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□�
 - **Look:** unchanged. The only style change is the story's: red becomes the one accent, so the
   orange Run all tests button turns red.
 
-### The opening and the clue objects (Alex's idea, 2026-12-13, NOT BUILT)
+### The opening and the clue objects (Alex's idea, 2026-12-13, NOT BUILT: waiting on the title-card wording)
 
 - **A title card on first visit:** you're about to embark on a journey; it tests your mind and what
   you know about data structures and algorithms; are you ready? Turn your volume up. Alex writes the
@@ -231,8 +232,7 @@ The assistant's calls on it (open to Alex's correction):
 ## Next
 
 1. ~~**Write all 13 panels**~~ Drafted above (2026-12-13); waiting on Alex's rewrite.
-2. **The four problems (Alex picked these 2026-12-13; Chapters 1 and 4 being built on branch
-   `root-problems`):**
+2. ~~**The four problems**~~ Built on `root-problems` (2026-12-13); Alex picked them:
    - **Ch 1, Timeline (Medium, new):** `saw(name, place, start, end)` and `alibi(name)` (merge each
      place's sightings) · `unaccounted(t)` (who has no sighting at minute t; binary search) ·
      `liars()` (who was in two places at overlapping times; sweep). Ruby is never in the input.
@@ -243,5 +243,8 @@ The assistant's calls on it (open to Alex's correction):
      break) · `readings(message)` (every reading, sorted) · `?` notes the blood hides match any note
      (a trie with branching). Every reading starts at the trie's root.
    - **Chord Namer leaves the site** with the app changes (git history keeps it).
-3. **App changes:** build "The app" above (no sidebar, top bar, chapters locked in order), one spot
-   color, and the finale becomes Chapter 4's closing panel. Update `.claude/judge-check.mjs` to match.
+3. ~~**App changes**~~ Built on `root-problems` (2026-12-13): no sidebar, the top bar, chapters locked
+   in order, red as the one spot color, no timer, Chord Namer gone, and the finale is Chapter 4's
+   closing panel. Phones still have three tabs (Case, Code, Evidence).
+4. **Waiting on Alex:** the panel rewrite (then replace the drafts in `story.js`), the title-card
+   wording, and the Chapter 2 and 3 intros that move into Sal's ledger and Vic's manifest.

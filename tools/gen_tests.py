@@ -332,104 +332,6 @@ def gen_package_manager(rng):
           "scan-for-dependents oracle, cross-checked by dependent counts and dependent sets")
 
 
-# ---------- Chord Namer ----------
-
-SPELLINGS = [["C"], ["C#", "Db"], ["D"], ["D#", "Eb"], ["E"], ["F"], ["F#", "Gb"], ["G"], ["G#", "Ab"], ["A"],
-             ["A#", "Bb"], ["B"]]
-PITCH = {n: i for i, names in enumerate(SPELLINGS) for n in names}
-TRIADS = [("", (0, 4, 7)), ("m", (0, 3, 7)), ("dim", (0, 3, 6)), ("aug", (0, 4, 8))]
-SEVENTHS = [("7", (0, 4, 7, 10)), ("maj7", (0, 4, 7, 11)), ("m7", (0, 3, 7, 10)), ("m7b5", (0, 3, 6, 10)),
-            ("dim7", (0, 3, 6, 9))]
-
-
-def root_first(notes, qualities):
-    """The Part 1 and Part 2 rule: the first note is the root."""
-    intervals = {(PITCH[n] - PITCH[notes[0]]) % 12 for n in notes}
-    return next((notes[0] + s for s, q in qualities if intervals == set(q)), "unknown")
-
-
-def spell(rng, pitch):
-    return rng.choice(SPELLINGS[pitch % 12])
-
-
-def chord_random(rng, qualities, root_first_order, extra):
-    _, steps = rng.choice(qualities)
-    root = rng.randrange(12)
-    notes = [spell(rng, root + s) for s in steps]
-    notes += [spell(rng, root + rng.choice(steps)) for _ in range(rng.randint(0, extra))]
-    if root_first_order:
-        rest = notes[1:]
-        rng.shuffle(rest)
-        return [notes[0]] + rest
-    rng.shuffle(notes)
-    return notes
-
-
-def gen_chord_namer(rng):
-    oracle = load("chord-namer", "oracle", "name_chord")
-    C = lambda notes: [notes]
-    triad_edges = [["C", "Eb", "G"], ["F#", "A#", "C#"], ["Gb", "Bb", "Db"], ["D", "F", "Ab"], ["Ab", "E", "C"],
-                   ["Db", "F", "Ab"], ["C#", "F", "G#"], ["B", "F", "D"], ["E", "G#", "C"], ["A#", "C#", "E"],
-                   ["C", "F", "G"], ["C", "Db", "D"], ["C", "G", "D"]]
-    tests = [case(f"Sample {i + 1}", 1, C(n), hidden=False)
-             for i, n in enumerate([["C", "E", "G"], ["Eb", "Bb", "Gb"], ["C", "D", "E"]])]
-    tests += [case(" ".join(n), 1, C(n)) for n in triad_edges]
-    for i in range(25):
-        if i % 5 == 4:  # three random pitches that match nothing in any order
-            while True:
-                n = [spell(rng, p) for p in rng.sample(range(12), 3)]
-                if oracle(n) == "unknown":
-                    break
-        else:
-            n = chord_random(rng, TRIADS, True, 0)
-        tests.append(case(f"random chord {i + 1}", 1, C(n)))
-    seventh_edges = [["C", "E", "G", "Bb"], ["Eb", "G", "Bb", "D"], ["F#", "A", "C#", "E"], ["C#", "E", "G", "B"],
-                     ["Gb", "A", "C", "Eb"], ["C", "E", "G", "C"], ["C", "G", "E", "G", "C", "E"],
-                     ["Eb", "G", "Bb", "D#", "Db"], ["A#", "Bb", "D", "F", "A#"], ["C"], ["C", "G"], ["E", "E", "E"],
-                     ["C", "E", "G", "Bb", "D"], ["C", "D", "E", "F", "G"]]
-    tests += [case(f"Sample {i + 1}", 2, C(n), hidden=False)
-              for i, n in enumerate([["G", "B", "D", "F"], ["A", "E", "C", "A", "E"], ["Db", "C#", "F", "Ab"], ["C", "E"]])]
-    tests += [case(" ".join(n), 2, C(n)) for n in seventh_edges]
-    tests += [case(f"random chord {i + 1}", 2, C(chord_random(rng, TRIADS + SEVENTHS, True, 3))) for i in range(25)]
-    tests += [case(f"Sample {i + 1}", 3, C(n), hidden=False)
-              for i, n in enumerate([["E", "G", "C"], ["F", "G", "B", "D"], ["G#", "C", "E"], ["A", "C", "E", "G"],
-                                     ["C", "A", "E", "G"]])]
-    for i, (_, steps) in enumerate(TRIADS + SEVENTHS):
-        root = (i * 5 + 2) % 12
-        notes = [SPELLINGS[(root + s) % 12][i % 2 if len(SPELLINGS[(root + s) % 12]) == 2 else 0] for s in steps]
-        for k in range(1, len(notes)):  # every inversion: each other chord tone in the bass
-            n = notes[k:] + notes[:k]
-            tests.append(case("inversion: " + " ".join(n), 3, C(n)))
-    tests += [case(" ".join(n), 3, C(n)) for n in [
-        ["F", "Db", "Ab", "C#"], ["Eb", "A", "C", "F#"], ["E", "C", "G#"], ["G", "C", "E", "G"], ["E", "C", "G", "C"],
-        ["D", "C", "E"], ["Bb", "D", "Ab", "F", "D"], ["B", "G", "D", "F", "B"]]]
-    for i in range(30):
-        if i % 6 == 5:
-            n = [spell(rng, p) for p in rng.sample(range(12), rng.randint(3, 4))]
-        else:
-            n = chord_random(rng, TRIADS + SEVENTHS, False, 2)
-        tests.append(case(f"random chord {i + 1}", 3, C(n)))
-
-    # Parts 1 and 2 promise the first note is the root, so their answers must be the same under
-    # their own rule and under Part 3's; otherwise Run all in Part 3 would contradict Part 1.
-    for t in tests:
-        notes = t["input"][0]
-        if t["part"] == 1:
-            assert len(notes) == len({PITCH[n] for n in notes}) == 3, t["name"]
-        if t["part"] < 3:
-            rule = root_first(notes, TRIADS if t["part"] == 1 else TRIADS + SEVENTHS)
-            assert rule == oracle(notes), f"{t['name']}: {rule} under Part {t['part']}, {oracle(notes)} under Part 3"
-    # The problem promises that only the two symmetric qualities have more than one root.
-    table = {}
-    for root in range(12):
-        for suffix, steps in TRIADS + SEVENTHS:
-            table.setdefault(frozenset((root + s) % 12 for s in steps), []).append((root, suffix))
-    for found in table.values():
-        assert len(found) == 1 or {s for _, s in found} <= {"aug", "dim7"}, found
-    build("chord-namer", "name_chord", tests, ["table"], [],
-          "try-every-root oracle, cross-checked by a table of all 108 chords")
-
-
 # ---------- Timeline ----------
 
 TL_NAMES = ["Sal", "Dutch", "Mickey", "Lou"]
@@ -632,6 +534,5 @@ if __name__ == "__main__":
     rng = random.Random(20261213)
     gen_tiny_db(rng)
     gen_package_manager(rng)
-    gen_chord_namer(rng)
     gen_timeline(rng)
     gen_decoder(rng)
