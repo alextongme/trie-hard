@@ -12,6 +12,10 @@ nothing below is built yet.
 - **The problems: all LeetCode medium to hard, really creative, rising in difficulty** chapter by
   chapter, so the hardest problem is the climax.
 - The outline below was accepted as is ("fine"), including the twist that Ruby is the Root.
+- **Chapters lock in order** (2026-12-13, reversing the assistant's "every chapter stays open"):
+  Chapter 2 opens only when Chapter 1's last part passes. A solved chapter stays open for practice.
+- **No sidebar** (2026-12-13): two panes, the problem on the left and the editor on the right, under
+  one thin top bar. Same noir look, no restyle. See "The app" below.
 
 ## The assistant's calls (open to Alex's correction)
 
@@ -22,8 +26,6 @@ nothing below is built yet.
   and never on the page. Violence shows by what's left after it (Sal's shoes on the canvas, not his
   face). Mild swearing at most, no f-words. Nothing explicit, because the page sits on alextong.me,
   which recruiters see.
-- **Every chapter stays open,** so someone practicing can jump straight to a hard problem. (Say so if
-  chapters should lock in order like a game instead.)
 - **One spot color: red,** on Ruby's dress. It replaces the per-case spot colors.
 
 ## The Root
@@ -164,6 +166,35 @@ the blood hides.
 | 10 | Ruby wants Eddie's page, and she can read his shorthand | she knows it names her |
 | 12 | the blood on the keys from panel 1 hides the last notes | the Chapter 4 Part 3 problem |
 
+## The app (layout agreed 2026-12-13, NOT BUILT)
+
+```
+TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□□        ← alextong.me
+┌─────────────────────────────┬─────────────────────────────┐
+│ PIER NINE                   │ class PackageManager:       │
+│ Chapter 3 · Hard            │   ...                       │
+│ problem text                │                             │
+│ [Part 1] [Part 2 🔒] [Part 3 🔒] │ EVIDENCE                    │
+└─────────────────────────────┴─────────────────────────────┘
+```
+
+- **The sidebar goes** (`#sidebar`, 260px, and the case list in it). The problem pane and the editor
+  are flex boxes, so they take the width back with no other layout change.
+- **The top bar is the navigation and the progress:** the title, the 13 panel squares grouped by
+  chapter, and the back link. A filled square is a panel seen; clicking it replays it. Clicking a
+  chapter label opens that chapter. A locked chapter shows a lock and doesn't open. The squares reuse
+  the style of today's beat strip, which moves up into the bar.
+- **Locking:** a chapter is open when every chapter before it is solved. Solving a chapter lands the
+  stamp, then plays the next chapter's `open` panel, then opens that chapter. Someone who solved Tiny
+  Database or Package Manager before this ships keeps those solves, but sees those chapters only
+  after solving the chapters before them. `?beat=` previews still ignore locks.
+- **The rest of the sidebar moves:** the shortcut hints onto their buttons (`RUN SAMPLES ⌘↵`), the
+  social icons to the foot of the problem pane, the Pyodide note is already in the editor header. The
+  "Finale: Locked" item goes, since the finale is Chapter 4's closing panel.
+- **Phones:** two screens (problem, editor) instead of three, with the bar on top.
+- **Look:** unchanged. The only style change is the story's: red becomes the one accent, so the
+  orange Run all tests button turns red.
+
 ## Next
 
 1. ~~**Write all 13 panels**~~ Drafted above (2026-12-13); waiting on Alex's rewrite.
@@ -173,5 +204,5 @@ the blood hides.
    Chapter 3 (chain of command = dependencies); Chapters 1 and 4 are new. Chord Namer has no chapter.
    New problems follow README "Adding a problem" (oracle, a fast solution, and speed tests aimed at
    real wrong answers in `tools/gen_tests.py`).
-3. **App changes:** the case list becomes a chapter list, one spot color, and the finale becomes
-   Chapter 4's closing panel. Update `.claude/judge-check.mjs` to match.
+3. **App changes:** build "The app" above (no sidebar, top bar, chapters locked in order), one spot
+   color, and the finale becomes Chapter 4's closing panel. Update `.claude/judge-check.mjs` to match.
