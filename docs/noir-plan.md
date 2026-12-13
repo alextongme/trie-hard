@@ -28,9 +28,13 @@ Pick-up file for a fresh session. Research behind it: `docs/noir-research.md`. N
   a label someone has to understand under time pressure.
 - **The story is optional per problem.** A problem without a story entry renders as a plain case
   file with no panels. This keeps any private copy with extra problems working.
-- **Ship with caption-only panels; add art later.** Phases 1 and 2 go out together with narration
-  in caption boxes over CSS rain. Alex's stills and clips drop into `media/` later with no code
-  change. (Shipping over polishing: the art should not hold the redesign.)
+- **The game is finished with no art at all; visuals are an upgrade, one beat at a time.** Alex
+  will generate stills and video (Seedance and similar) over weeks or months. Phases 1 and 2 ship
+  now with a designed text panel for every beat: a scene line, the narration, CSS rain. Each still
+  or clip that arrives later fills the same 16:9 frame, so nothing moves and no other beat changes.
+  Adding one is a file drop plus one line in `story.js` (section 6). Any mix works: one case fully
+  drawn, another text only, a beat with a still but no clip yet. (Shipping over polishing: the art
+  never holds the game.)
 - **Names are placeholders Alex can change:** the city is Null Harbor, the narrator is a private eye
   called Hardy (his face always in shadow under a hat, which also keeps AI video consistent).
 
@@ -126,8 +130,8 @@ CodeMirror theme, and every bare `:hover`.
 ### The story strip
 
 A row of small square panel slots at the top of the case file, one per beat (opening, Part 2,
-Part 3, closed). Earned beats show their still (or a black slot with the first words of the
-caption) and replay their panel on click. Unearned beats are solid black with a padlock. This is
+Part 3, closed). Earned beats show their still if it has one, otherwise a black slot with the
+beat's scene line in small white type, and replay their panel on click. Unearned beats are solid black with a padlock. This is
 the progress bar, drawn as a comic page.
 
 ### The case list
@@ -148,19 +152,24 @@ window.CASES = {
   'tiny-db': {
     number: 1, name: 'The Cooked Books', spot: '#FF2A1F',
     beats: {
-      open:     { text: '…', media: 'media/tiny-db/open' },
-      'part-2': { text: '…', media: 'media/tiny-db/part-2' },
-      'part-3': { text: '…', media: 'media/tiny-db/part-3' },
-      closed:   { text: '…', media: 'media/tiny-db/closed' },
+      open:     { scene: "Sal's Gym, Ninth Street. 11 p.m.", text: '…', still: null, video: null },
+      'part-2': { scene: 'My office. Midnight.',             text: '…', still: null, video: null },
+      'part-3': { scene: 'My office. 3 a.m.',                text: '…', still: null, video: null },
+      closed:   { scene: 'Union Station. The last train.',   text: '…', still: null, video: null },
     },
   },
   // …
 };
-window.FINALE = { name: 'The Root', text: '…', media: 'media/finale/open' };
+window.FINALE = { name: 'The Root', scene: 'The top of the tree. Midnight.', text: '…', still: null, video: null };
 ```
 
-`media` is a base path; the app looks for `<base>.mp4` and `<base>.webp` and uses what exists
-(section 6). No `media` or no files: caption-only panel.
+- **`still` and `video` start as `null` and are filled in one at a time** as the art arrives, e.g.
+  `still: 'media/tiny-db/open.webp'`. `null` means the text panel.
+- **The app never guesses whether a file exists.** Probing `media/…` for files that aren't there
+  yet would log 13 "failed to load" errors, waste 13 requests, and fail the browser check, which
+  counts console errors. The list in `story.js` is also the record of what art is done.
+- **A clip without a still is allowed but plays with no poster;** add the still first (section 6).
+- All 13 scene lines are in the table in section 6.
 
 ### When each beat plays
 
@@ -177,13 +186,22 @@ Seen beats are stored as `drill:seen:<id>:<beat>`. Unlock and solved keys stay e
 
 - A native `<dialog>` over the whole app, black, with a 4px white frame. It is the one thing that
   floats.
-- Inside: the media (video, else still, else CSS rain on black), then a caption box (white box,
-  black Courier Prime italic, the comic narration box) with the text typed out.
+- **The frame is always 16:9,** whatever fills it, and the caption box always sits under it, so
+  adding art never moves anything.
+- What fills the frame, best first: the video (the still as its poster), else the still, else the
+  **text panel**: black, white CSS rain, the scene line large in Big Shoulders Display, and one
+  thin spot-colored rule. The text panel is a finished design, not a "coming soon" box. A comic
+  panel with only a caption in it is a real device in the source.
+- Under the frame, the caption box (white box, black Courier Prime italic, the comic narration box)
+  with the text typed out.
 - Buttons: **Skip** (finishes the typing; a click anywhere in the caption does the same), then the
   action: "Read Part 2" / "Read Part 3" / "Close the file". Esc closes. Focus goes to the action
   button when typing ends, and back to the "Part k unlocked" button in the results when the dialog
   closes.
 - **Reduced motion:** no typing, no rain, no autoplay. The still and the full text appear at once.
+- **Preview any beat:** `index.html?beat=tiny-db/part-2` (or `?beat=finale`) opens that beat's
+  panel straight away without touching progress, so a new visual can be checked without solving
+  the case again. It works on the live site too; it reveals only story text, never answers.
 
 ### The stamp
 
@@ -282,14 +300,41 @@ screen is the story panel.
 
 ## 6. Art and video spec (for Alex)
 
-13 beats: 4 per case and the finale. Stills first, clips later; each file drops in with no code
-change.
+13 beats: 4 per case and the finale. None is needed to ship. Do them in any order, stills before
+clips. This table is the checklist; `story.js` is the live record.
 
-- **Files:** `media/<case-id>/<beat>.webp` and optional `media/<case-id>/<beat>.mp4`;
-  `media/finale/open.*`. Case ids: `tiny-db`, `package-manager`, `chord-namer`.
+| Beat | Scene line (the text panel shows it until art arrives) | Still | Clip |
+|---|---|---|---|
+| `tiny-db/open` | Sal's Gym, Ninth Street. 11 p.m. | | |
+| `tiny-db/part-2` | My office. Midnight. | | |
+| `tiny-db/part-3` | My office. 3 a.m. | | |
+| `tiny-db/closed` | Union Station. The last train. | | |
+| `package-manager/open` | Pier Nine. 2 a.m. | | |
+| `package-manager/part-2` | The night ferry. | | |
+| `package-manager/part-3` | The harbormaster's office. 4 a.m. | | |
+| `package-manager/closed` | The ferry, lights off. | | |
+| `chord-namer/open` | The Blue Note. Last set. | | |
+| `chord-namer/part-2` | The Blue Note. After hours. | | |
+| `chord-namer/part-3` | The dead man's piano. | | |
+| `chord-namer/closed` | Outside the Blue Note. Rain. | | |
+| `finale` | The top of the tree. Midnight. | | |
+
+### Adding one visual (weeks or months from now)
+
+1. Export it to the spec below.
+2. Put it at `media/<case-id>/<beat>.webp` (or `.mp4`); the finale is `media/finale/open.*`.
+3. In `story.js`, set that beat's `still:` (or `video:`) to the path. Nothing else changes.
+4. Open `index.html?beat=<case-id>/<beat>` and look at it at desktop and phone width.
+5. Run `node .claude/judge-check.mjs` (it fails on a path that doesn't exist), then commit and push.
+
+A future session can do steps 2–5 from "add this still to tiny-db part 2" plus the file.
+
+### The spec
+
 - **Stills:** 16:9, 1600×900, WebP quality ~80, under 250 KB.
-- **Clips:** 16:9, 1280×720, H.264 MP4, 5–8 s, no audio track, under 3 MB. Played once on the
-  beat, muted, `playsinline`, `preload="none"`, the still as its poster; it holds on the last frame.
+- **Clips:** 16:9, 1280×720, H.264 MP4, 5–10 s (trim longer generations), no audio track, under
+  3 MB. Played once on the beat, muted, `playsinline`, `preload="none"`, the still as its poster;
+  it holds on the last frame.
   Compress with:
   `ffmpeg -i in.mp4 -an -vf scale=1280:-2 -c:v libx264 -crf 26 -preset slow -movflags +faststart out.mp4`
 - **Bake the black-and-white into the file; never filter it live.** Safari does not apply SVG
@@ -340,9 +385,9 @@ change.
    triggers in `selectProblem` and `renderResults`; the dialog; the stamp; the finale.
 3. Picks 3, 6, 7, then 4 last.
 
-### Phase 3: art (Alex)
+### Phase 3: art (Alex, ongoing, weeks to months)
 
-Stills into `media/`, then clips. Check each on a phone.
+Not a release. Each visual ships on its own whenever it is ready, by the five steps in section 6.
 
 ### Phase 4: outward
 
@@ -361,6 +406,10 @@ Stills into `media/`, then clips. Check each on a phone.
 - Add to the check: the opening panel shows once per case and replays from the strip; Part 2's
   unlock opens its panel; the stamp and closed panel follow Part 3; the finale follows the third
   closed case; under `emulateMedia({ reducedMotion: 'reduce' })` nothing types and no video plays.
+- Media: every `still` and `video` path in `story.js` exists on disk (the check reads `story.js` in
+  Node); with no art at all, every beat opens its text panel with zero console errors; with one
+  test still in place, the frame is the same size and the caption box doesn't move.
+- `?beat=` opens the right panel and changes no `drill:` key in `localStorage`.
 - Screenshots at 1440 and 390 wide, every case, a locked and an unlocked part, a failing run.
 - A Tab walk through the whole page at both widths: every stop has the ring, nothing is unreachable.
 - Count spot-colored things per screen: the primary button, the active case, the stamp. No more.
@@ -368,9 +417,10 @@ Stills into `media/`, then clips. Check each on a phone.
 
 ## Done means
 
-Phases 1 and 2 pushed (Vercel deploys), `alextong.me/trie-hard` shows the noir case files with
-caption-only story panels, the check passes, the alextong.me card and the restyle guide are updated.
-Art follows whenever Alex has it.
+Phases 1 and 2 pushed (Vercel deploys), and the whole story plays on `alextong.me/trie-hard` with
+no art: every case, every beat, the stamps and the finale. The check passes, the alextong.me card and
+the restyle guide are updated. Art follows beat by beat whenever Alex has it, with no code change
+beyond one line per file.
 
 ## Sources (research 2026-12-13)
 
