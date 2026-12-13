@@ -15,16 +15,18 @@
 
   // ---------- persistence ----------
   const store = {
+    locked: false, // true while a ?beat= preview is open: nothing is written
     get(key, fallback) {
       try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); }
       catch (_) { return fallback; }
     },
-    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* private mode etc. */ } },
-    del(key) { try { localStorage.removeItem(key); } catch (_) {} },
+    set(key, value) { if (store.locked) return; try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) { /* private mode etc. */ } },
+    del(key) { if (store.locked) return; try { localStorage.removeItem(key); } catch (_) {} },
   };
   const codeKey = (p) => `drill:code:${p.id}`;
   const solvedKey = (p) => `drill:solved:${p.id}`;
   const unlockedKey = (p) => `drill:unlocked:${p.id}`;
+  const seenKey = (id, beat) => `drill:seen:${id}:${beat}`;
 
   // ---------- parts ----------
   // A problem can come in parts. Part k+1 unlocks when Run all passes on part k, and it runs
@@ -341,7 +343,11 @@ def _drill_run_one(args_json):
   let saveTimer = null;
   function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { if (current) store.set(codeKey(current), getCode()); }, 300);
+    saveTimer = setTimeout(() => {
+      if (!current) return;
+      const code = getCode();
+      if (code !== store.get(codeKey(current), stubOf(current))) store.set(codeKey(current), code);
+    }, 300);
   }
 
   // ---------- rendering ----------
@@ -454,11 +460,13 @@ def _drill_run_one(args_json):
       li.querySelector('.done-toggle').addEventListener('click', () => {
         if (solved) store.del(solvedKey(p)); else store.set(solvedKey(p), true);
         renderSidebar();
+        if (current === p) renderStory();
       });
       li.querySelector('.case-row').addEventListener('click', () => selectProblem(p.id));
       ul.appendChild(li);
     });
     renderPicker();
+    renderFinaleRow();
   }
 
   // Phones: a <select> in the top bar stands in for the sidebar.
@@ -490,9 +498,12 @@ def _drill_run_one(args_json):
     currentPart = unlockedOf(p);
     const desc = $('#case-body');
     const c = caseOf(p);
+    if (c) { document.body.dataset.case = p.id; document.body.style.setProperty('--spot', c.spot); }
+    else { delete document.body.dataset.case; document.body.style.removeProperty('--spot'); }
     const kicker = c ? [`Case ${c.number}`, p.title, p.difficulty] : [p.company, p.difficulty, partsOf(p) && `${partsOf(p).length} parts`];
     desc.innerHTML =
-      `<header class="case-head"><h1 id="problem-title">${escapeHtml(c ? c.name : p.title)}</h1>` +
+      (c ? '<div class="story-strip" role="group" aria-label="The story so far"></div>' : '') +
+      `<header class="case-head">${c ? '<div class="stamp" hidden>Case closed</div>' : ''}<h1 id="problem-title">${escapeHtml(c ? c.name : p.title)}</h1>` +
       `<div class="case-kicker">${kicker.filter(Boolean).map(escapeHtml).join(' · ')}</div>` +
       ((p.tags || []).length ? `<div class="case-tags">${p.tags.map(escapeHtml).join(' · ')}</div>` : '') +
       `</header>` + renderMarkdown(p.description || '');
@@ -511,6 +522,8 @@ def _drill_run_one(args_json):
     if (cm) { cm.clearHistory(); cm.focus(); }
 
     renderSidebar();
+    renderStory();
+    if (c && !store.locked && !store.get(seenKey(p.id, 'open'), false)) playBeat(p, 'open');
   }
 
   function renderChips() {
@@ -633,12 +646,18 @@ def _drill_run_one(args_json):
       summary.insertAdjacentHTML('beforeend',
         ` <button type="button" class="primary next-part">${fresh ? `Part ${next} unlocked` : `Go to Part ${next}`} →</button>`);
       summary.querySelector('.next-part').addEventListener('click', () => selectPart(next));
-      if (fresh) refreshTabs();
+      if (fresh) {
+        refreshTabs();
+        renderStory();
+        if (caseOf(current) && !store.get(seenKey(current.id, `part-${next}`), false)) playBeat(current, `part-${next}`, { unlock: true });
+      }
       return;
     }
     if (parts) summary.insertAdjacentText('beforeend', ` · all ${parts.length} parts solved`);
+    const fresh = !store.get(solvedKey(current), false);
     store.set(solvedKey(current), true);
     renderSidebar();
+    if (caseOf(current)) caseClosed(current, fresh);
   }
 
   // Unlock the next tab in place, without re-rendering the part text or clearing the results.
@@ -657,7 +676,7 @@ def _drill_run_one(args_json):
   }
 
   function run(which) {
-    if (!current || !pyReady || activeRun) return;
+    if (!current || !pyReady || activeRun || $('#story').open) return;
     store.set(codeKey(current), getCode());
     const part = currentPart;
     const tests = testsToRun(current, which, part);
@@ -718,6 +737,237 @@ def _drill_run_one(args_json):
     window.addEventListener('mouseup', () => { dragging = false; gutter.classList.remove('dragging'); });
   }
 
+  // ---------- story (story.js: each problem is a case, each part a chapter) ----------
+  // A beat plays once: open on the first visit, part-k when part k unlocks, closed when the last part
+  // passes, and the finale when every case is closed. The strip on the case file replays earned beats.
+  const FINALE = window.FINALE || null;
+  const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const storyCases = () => PROBLEMS.filter((p) => caseOf(p));
+  const allClosed = () => storyCases().length > 0 && storyCases().every((p) => store.get(solvedKey(p), false));
+  const partCount = (p) => (partsOf(p) || []).length || 1;
+
+  function beatsOf(p) {
+    const c = caseOf(p);
+    if (!c) return [];
+    const middle = Array.from({ length: partCount(p) - 1 }, (_, i) => `part-${i + 2}`);
+    return ['open', ...middle, 'closed'].filter((b) => c.beats && c.beats[b]);
+  }
+  function earned(p, beat) {
+    if (beat === 'open') return true;
+    if (beat === 'closed') return store.get(solvedKey(p), false);
+    return unlockedOf(p) >= Number(beat.slice(5));
+  }
+  const beatName = (beat) => (beat === 'open' ? 'the opening' : beat === 'closed' ? 'the closing' : `Part ${beat.slice(5)}`);
+  const beatAction = (beat) => (beat === 'open' ? 'Open the file' : beat === 'closed' ? 'Close the file' : `Read Part ${beat.slice(5)}`);
+
+  // The strip (one slot per beat), the stamp, and the finale row in the sidebar.
+  function renderStory() {
+    renderFinaleRow();
+    const p = current, c = caseOf(p);
+    const strip = $('#case-body .story-strip');
+    if (!c || !strip) return;
+    strip.innerHTML = beatsOf(p).map((b) => {
+      const entry = c.beats[b];
+      if (!earned(p, b)) {
+        return `<button type="button" class="slot" disabled>${padlock(b === 'closed' ? partCount(p) : Number(b.slice(5)) - 1)}</button>`;
+      }
+      return `<button type="button" class="slot" data-beat="${b}" aria-label="Replay ${beatName(b)}: ${escapeHtml(entry.scene)}">` +
+        (entry.still ? `<img src="${escapeHtml(entry.still)}" alt="">` : `<span class="slot-scene" aria-hidden="true">${escapeHtml(entry.scene)}</span>`) +
+        `</button>`;
+    }).join('');
+    strip.querySelectorAll('.slot[data-beat]').forEach((s) => s.addEventListener('click', () => playBeat(p, s.dataset.beat)));
+    const stamp = $('#case-body .stamp');
+    if (stamp) stamp.hidden = !store.get(solvedKey(p), false);
+  }
+
+  function renderFinaleRow() {
+    const row = $('#finale-row');
+    if (!FINALE || !storyCases().length) { row.innerHTML = ''; return; }
+    const open = allClosed();
+    row.innerHTML =
+      `<button type="button" class="case-row finale"${open ? '' : ' disabled'}>` +
+      `<span class="c-num">Finale</span> <span class="c-name">${open ? escapeHtml(FINALE.name) : 'Locked'}</span> ` +
+      `<span class="c-sub">${open ? 'Replay the last panel' : `Close all ${storyCases().length} cases`}</span>` +
+      (open ? '' : `<svg class="padlock" role="img" aria-label="Locked: close every case first" viewBox="0 0 16 16"><path fill="currentColor" d="M4 7V5a4 4 0 0 1 8 0v2h1.5v8h-11V7H4zm2 0h4V5a2 2 0 0 0-4 0v2z"/></svg>`) +
+      `</button>`;
+    if (open) row.querySelector('button').addEventListener('click', () => playFinale());
+  }
+
+  // The last part passed: the stamp slams onto the case file, then the closing panel plays.
+  function caseClosed(p, fresh) {
+    renderStory();
+    const stamp = $('#case-body .stamp');
+    if (fresh && stamp) {
+      $('#description').scrollTop = 0;
+      if (!reduceMotion()) { stamp.classList.remove('slam'); void stamp.offsetWidth; stamp.classList.add('slam'); }
+    }
+    const play = () => {
+      if (!store.get(seenKey(p.id, 'closed'), false)) playBeat(p, 'closed');
+      else maybeFinale();
+    };
+    if (fresh && !reduceMotion()) setTimeout(play, 450); else play();
+  }
+
+  function maybeFinale() {
+    if (FINALE && allClosed() && !store.get(seenKey('finale', 'open'), false)) setTimeout(() => playFinale(), reduceMotion() ? 0 : 250);
+  }
+
+  function playBeat(p, beat, how = {}) {
+    const c = caseOf(p);
+    const entry = c && c.beats && c.beats[beat];
+    if (!entry || $('#story').open) return;
+    store.set(seenKey(p.id, beat), true);
+    const part = beat.startsWith('part-') ? Number(beat.slice(5)) : 0;
+    openPanel(entry, {
+      spot: c.spot,
+      action: beatAction(beat),
+      onClose(acted) {
+        if (how.preview) { store.locked = false; return; }
+        if (part && current === p) {
+          if (acted) {
+            selectPart(part);
+            const tab = document.querySelector(`#parts button[data-part="${part}"]`);
+            if (tab) tab.focus();
+          } else if (how.unlock) {
+            const next = document.querySelector('#results-summary .next-part');
+            if (next) next.focus();
+          }
+          if (acted || how.unlock) scrambleTab(part);
+        }
+        if (beat === 'closed') maybeFinale();
+      },
+    });
+  }
+
+  function playFinale(how = {}) {
+    if (!FINALE || $('#story').open) return;
+    store.set(seenKey('finale', 'open'), true);
+    openPanel(FINALE, {
+      spot: null,
+      action: 'Close',
+      onClose() { if (how.preview) store.locked = false; renderFinaleRow(); },
+    });
+  }
+
+  // ?beat=tiny-db/part-2 (or ?beat=finale) opens that panel straight away. Nothing is stored until it closes.
+  function previewBeat() {
+    const want = new URLSearchParams(location.search).get('beat');
+    if (!want) return null;
+    if (want === 'finale') return FINALE ? { finale: true } : null;
+    const [id, beat] = want.split('/');
+    const p = PROBLEMS.find((x) => x.id === id);
+    return p && caseOf(p) && caseOf(p).beats && caseOf(p).beats[beat] ? { p, beat } : null;
+  }
+
+  // ---------- the panel (a native <dialog>) ----------
+  let panel = null;  // the open panel's options
+  let typing = null; // the caption being typed
+
+  function openPanel(entry, opts) {
+    const dialog = $('#story');
+    if (dialog.open) return;
+    panel = opts;
+    const frame = dialog.querySelector('.story-frame');
+    const fill = entry.video ? 'video' : entry.still ? 'still' : 'text';
+    frame.dataset.fill = fill;
+    if (opts.spot) dialog.style.setProperty('--spot', opts.spot); else dialog.style.setProperty('--spot', 'var(--paper)');
+    $('#story-scene').textContent = entry.scene || '';
+    const img = dialog.querySelector('.story-still');
+    img.hidden = fill !== 'still';
+    if (fill === 'still') img.src = entry.still;
+    const video = dialog.querySelector('.story-video');
+    video.hidden = fill !== 'video';
+    if (fill === 'video') {
+      if (entry.still) video.poster = entry.still; else video.removeAttribute('poster');
+      video.src = entry.video;
+    }
+    const text = entry.text || '';
+    dialog.querySelector('.story-ghost').textContent = text;
+    $('#story-full').textContent = text;
+    $('#story-action').textContent = opts.action;
+    dialog.returnValue = '';
+    dialog.showModal();
+    if (fill === 'video' && !reduceMotion()) video.play().catch(() => {});
+    typeCaption(text);
+  }
+
+  // The narration types out like a report (after Magic UI's Typing Animation, MIT). Skip, or a click
+  // on the caption, finishes it. Reduced motion: the full text at once.
+  function typeCaption(text) {
+    const typed = $('#story .story-typed');
+    const skip = $('#story-skip');
+    let i = 0, timer = null;
+    const finish = () => {
+      clearTimeout(timer);
+      typing = null;
+      typed.textContent = text;
+      skip.style.visibility = 'hidden';
+      $('#story-action').focus();
+    };
+    typed.textContent = '';
+    skip.style.visibility = '';
+    if (reduceMotion() || !text) { finish(); return; }
+    const tick = () => {
+      i += 1;
+      typed.textContent = text.slice(0, i);
+      if (i >= text.length) finish(); else timer = setTimeout(tick, /[.,:;!?]/.test(text[i - 1]) ? 110 : 22);
+    };
+    timer = setTimeout(tick, 300);
+    typing = { finish, stop: () => { clearTimeout(timer); typing = null; } };
+  }
+
+  // Rain for the text panel: long white streaks falling straight down, placed at random once.
+  function makeRain() {
+    const rain = $('#story .story-rain');
+    let html = '';
+    for (let i = 0; i < 90; i++) {
+      const h = 50 + Math.random() * 170;
+      html += `<i style="left:${(Math.random() * 100).toFixed(2)}%;--h:${h.toFixed(0)}px;--o:${(0.3 + Math.random() * 0.6).toFixed(2)};` +
+        `--d:${(0.45 + Math.random() * 0.5).toFixed(2)}s;--delay:-${(Math.random() * 1).toFixed(2)}s"></i>`;
+    }
+    rain.innerHTML = html;
+  }
+
+  // The unlocked tab's title decrypts, left to right over 800ms (after Magic UI's Hyper Text, MIT).
+  function scrambleTab(n) {
+    const b = document.querySelector(`#parts button[data-part="${n}"]`);
+    if (!b || reduceMotion()) return;
+    const final = b.textContent;
+    const head = `Part ${n} · `;
+    const title = final.slice(head.length);
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const start = performance.now();
+    b.setAttribute('aria-label', final);
+    b.style.width = b.offsetWidth + 'px';
+    b.classList.add('scrambling');
+    const frame = (now) => {
+      const t = Math.min(1, (now - start) / 800);
+      const fixed = Math.floor(t * title.length);
+      b.textContent = head + [...title].map((ch, i) => (i < fixed || ch === ' ' ? ch : letters[Math.floor(Math.random() * 26)])).join('');
+      if (t < 1) { requestAnimationFrame(frame); return; }
+      b.textContent = final;
+      b.removeAttribute('aria-label');
+      b.style.width = '';
+      b.classList.remove('scrambling');
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function wireStory() {
+    const dialog = $('#story');
+    makeRain();
+    $('#story-skip').addEventListener('click', () => { if (typing) typing.finish(); });
+    dialog.querySelector('.story-caption').addEventListener('click', () => { if (typing) typing.finish(); });
+    $('#story-action').addEventListener('click', () => dialog.close('action'));
+    dialog.addEventListener('close', () => {
+      if (typing) typing.stop();
+      dialog.querySelector('.story-video').pause();
+      const opts = panel;
+      panel = null;
+      if (opts && opts.onClose) opts.onClose(dialog.returnValue === 'action');
+    });
+  }
+
   // ---------- boot ----------
   function boot() {
     makeEditor();
@@ -738,12 +988,17 @@ def _drill_run_one(args_json):
     window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && current && id !== current.id) selectProblem(id); });
 
     createWorker(); // starts downloading Pyodide right away
+    wireStory();
 
     if (!PROBLEMS.length) {
       $('#case-body').innerHTML = '<p class="muted">No problems registered. Add one in <code>problems/</code> and a &lt;script&gt; tag in index.html.</p>';
       return;
     }
-    selectProblem(location.hash.slice(1) || store.get('drill:last', PROBLEMS[0].id));
+    const preview = previewBeat();
+    if (preview) store.locked = true;
+    selectProblem(preview && preview.p ? preview.p.id : location.hash.slice(1) || store.get('drill:last', PROBLEMS[0].id));
+    if (preview && preview.p) playBeat(preview.p, preview.beat, { preview: true });
+    else if (preview) playFinale({ preview: true });
   }
 
   boot();

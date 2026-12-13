@@ -114,6 +114,29 @@
     </nav>
   </main>
 
+  <!-- The story panel: one beat at a time. The frame is always 16:9 (the video, else the still, else
+       the text panel), and the caption box under it is sized by a hidden copy of the full text. -->
+  <dialog id="story" aria-labelledby="story-scene" aria-describedby="story-full">
+    <div class="story-frame" data-fill="text">
+      <div class="story-rain" aria-hidden="true"></div>
+      <img class="story-still" alt="" hidden>
+      <video class="story-video" muted playsinline preload="none" hidden></video>
+      <div class="story-title">
+        <p id="story-scene"></p>
+        <span class="story-rule" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="story-caption">
+      <p class="story-ghost" aria-hidden="true"></p>
+      <p class="story-typed" aria-hidden="true"></p>
+      <p id="story-full" class="sr-only"></p>
+    </div>
+    <div class="story-actions">
+      <button type="button" id="story-skip" class="ghost">Skip</button>
+      <button type="button" id="story-action" class="primary">Close</button>
+    </div>
+  </dialog>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" integrity="sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js" integrity="sha384-/cmd3Km1T/tqET+aLxnD1Mm39cKeLo/PJND23EE1dPX1iF7ukaPcMvD0aX2gBS6d" crossorigin="anonymous"></script>
@@ -130,6 +153,7 @@
   <script src="problems/chord-namer.tests.js"></script>
   <script src="problems/chord-namer.js"></script>
 
+  <script src="story.js"></script>
   <script src="app.js"></script>
   <script>
     // On alextong.me this page runs in a frame, and the page around it decides

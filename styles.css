@@ -442,3 +442,124 @@ kbd {
   .typewriter, .typewriter * , .typewriter *::before, .typewriter *::after { animation: none !important; }
   .footer-icon, .rhino-link path { transition: none; }
 }
+
+/* ======================= the story (Phase 2) ======================= */
+
+/* The strip: one square slot per beat at the top of the case file. It is the progress bar. */
+.story-strip { display: flex; gap: 8px; margin-bottom: 26px; }
+.story-strip .slot {
+  position: relative;
+  width: 84px; height: 84px; flex: none;
+  padding: 7px;
+  display: flex; align-items: flex-end;
+  background: var(--ink); border: 3px solid var(--ink); color: var(--paper);
+  text-align: left; text-transform: uppercase;
+  font: 800 12px/1.05 var(--display); letter-spacing: .03em;
+  overflow: hidden;
+}
+.story-strip .slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story-strip .slot:disabled { background: var(--ink); border-color: var(--ink); color: var(--smoke); justify-content: center; align-items: center; cursor: default; }
+.story-strip .slot .padlock { width: 18px; height: 18px; }
+.story-strip .slot[data-beat]:focus-visible { background: var(--paper); border-color: var(--ink); color: var(--ink); }
+
+/* The stamp: CASE CLOSED on the spot color, inked through an SVG noise mask. */
+.case-head { position: relative; }
+.stamp {
+  position: absolute; right: 0; top: -4px; z-index: 1;
+  padding: 7px 14px 5px;
+  background: var(--spot); color: var(--ink);
+  font: 900 34px/1 var(--display); text-transform: uppercase; letter-spacing: .05em;
+  transform: rotate(-6deg);
+  pointer-events: none;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 0 0 0 7.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 0 0 0 7.3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.stamp.slam { animation: slam 180ms cubic-bezier(.12, .9, .2, 1) both; }
+@keyframes slam {
+  from { opacity: 0; transform: rotate(-6deg) scale(1.5); }
+  to { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+
+/* The finale row in the sidebar: locked until every case is closed. */
+#finale-row { padding: 4px 0 8px; }
+#finale-row .case-row { width: 100%; padding-left: 18px; position: relative; }
+#finale-row .case-row:disabled { color: var(--smoke); cursor: default; }
+#finale-row .case-row:disabled .c-name { color: var(--smoke); }
+#finale-row .padlock { position: absolute; right: 18px; top: 14px; width: 16px; height: 16px; }
+
+/* The panel: the one thing that floats. Black, a 4px white frame, a 16:9 frame inside. */
+#story {
+  --ring: var(--paper);
+  width: min(920px, calc(100vw - 48px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 4px solid var(--paper);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  overflow: auto;
+}
+#story::backdrop { background: rgba(0, 0, 0, .88); }
+.story-frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--ink); }
+.story-frame img, .story-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.story-rain { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.story-frame:not([data-fill="text"]) .story-rain { display: none; }
+.story-rain i {
+  position: absolute; top: 0; width: 1px; height: var(--h);
+  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, var(--o)));
+  transform: translateY(calc(-1 * var(--h)));
+  animation: fall var(--d) linear var(--delay) infinite;
+}
+@keyframes fall { to { transform: translateY(100cqh); } }
+.story-title { position: absolute; left: 6%; right: 6%; bottom: 12%; }
+#story-scene {
+  display: inline;
+  margin: 0;
+  background: var(--ink);
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  padding: 0 .12em;
+  font: 900 clamp(34px, 6.4vw, 66px)/1.02 var(--display);
+  text-transform: uppercase; letter-spacing: .01em;
+}
+.story-rule { display: block; width: 120px; height: 3px; margin-top: 16px; background: var(--spot); }
+/* With art in the frame, the scene line becomes a location caption in the top corner. */
+.story-frame:not([data-fill="text"]) .story-title { left: 14px; right: auto; top: 14px; bottom: auto; max-width: 70%; }
+.story-frame:not([data-fill="text"]) #story-scene {
+  display: inline-block; padding: 4px 9px;
+  background: var(--paper); color: var(--ink);
+  font: 12px/1.4 var(--mono); letter-spacing: .1em;
+}
+.story-frame:not([data-fill="text"]) .story-rule { display: none; }
+
+/* The narration box: white, typed. The hidden ghost copy sizes it, so it never grows while typing. */
+.story-caption {
+  display: grid;
+  margin: 18px 18px 0;
+  padding: 14px 18px;
+  background: var(--paper); color: var(--ink);
+  font: italic 17px/1.6 var(--type);
+  cursor: default;
+}
+.story-caption > .story-ghost, .story-caption > .story-typed { grid-area: 1 / 1; margin: 0; }
+.story-ghost { visibility: hidden; }
+.story-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px 18px; }
+
+.part-tabs button.scrambling { white-space: nowrap; overflow: hidden; }
+
+@media (hover: hover) and (pointer: fine) {
+  .story-strip .slot[data-beat]:hover { background: var(--paper); border-color: var(--ink); color: var(--ink); }
+}
+
+@media (max-width: 759px) {
+  .story-strip .slot { width: 72px; height: 72px; font-size: 11px; }
+  .stamp { font-size: 26px; top: -10px; }
+  #story { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
+  #story[open] { display: flex; flex-direction: column; justify-content: center; }
+  #story-scene { font-size: 34px; }
+  .story-caption { margin: 14px 14px 0; font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-rain { display: none; }
+  .stamp.slam { animation: none; }
+}
