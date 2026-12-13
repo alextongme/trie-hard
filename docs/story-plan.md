@@ -76,7 +76,7 @@ that is in two places at once.
 
 1. **open** · *The Blue Note. 2 a.m.*
    Eddie Kane played the Blue Note for eleven years. Tonight somebody broke all ten of his fingers,
-   then put a bullet in him to stop the screaming. Ruby finds me at my desk at half past two, three
+   then put a bullet in him. Ruby finds me at my desk at half past two, three
    drinks past sober. Red dress, dry eyes, a roll of cash bigger than what I owe Sal. "He died at ten
    past two," she says, like she was watching the clock. "Find out who was where."
 2. **part-2** · *The Blue Note. 3 a.m.*
@@ -85,7 +85,7 @@ that is in two places at once.
    from ten to two till half past. Sal was in his office all night, he says. I lay the slices side by
    side and look for the minutes nobody covers. Ruby I don't write down. She's paying.
 3. **part-3** · *The coat check. 4 a.m.*
-   The coat-check girl is nineteen. I give her forty bucks. She finds a stub: Sal's coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he
+   The coat-check takes my forty bucks. She finds a stub: Sal's coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he
    never left his office. Somebody was in two places at once tonight. Ruby reads the stub over my
    shoulder and says "Sal" before I do.
 
