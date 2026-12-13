@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <!-- indexifembedded lets Google read this page as part of alextong.me/trie-hard,
+       which frames it; without it the framing page looks empty to Google. -->
+  <meta name="googlebot" content="noindex, indexifembedded">
+  <title>Trie Hard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css" integrity="sha384-eZTPTN0EvJdn23s24UDYJmUM2T7C2ZFa3qFLypeBruJv8mZeTusKUAO/j5zPAQ6l" crossorigin="anonymous">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">
+      <a class="back-link" href="https://alextong.me/work" target="_top">&larr; Back</a>
+      Trie Hard <span class="muted">· Python in your browser</span>
+    </div>
+    <div id="search-box"><input id="problem-search" type="search" placeholder="Search problems" aria-label="Search problems" autocomplete="off" spellcheck="false"></div>
+    <div id="company-filter" aria-label="Filter by source"></div>
+    <ul id="problem-list"></ul>
+    <div class="sidebar-foot muted">
+      <div><kbd>⌘</kbd><kbd>↩</kbd> run samples</div>
+      <div><kbd>⇧</kbd><kbd>⌘</kbd><kbd>↩</kbd> run all tests</div>
+      <div>Python 3 runs in your browser (Pyodide). First load fetches ~10 MB, then it is cached.</div>
+      <div>Code autosaves per problem.</div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <div id="problem-meta">
+        <h1 id="problem-title">—</h1>
+        <span id="problem-chips" class="chips"></span>
+      </div>
+      <div id="timer">
+        <span id="timer-display">00:00</span>
+        <button id="timer-toggle" type="button">Start</button>
+        <button id="timer-reset" type="button" class="ghost">Reset</button>
+      </div>
+    </header>
+
+    <div id="workspace">
+      <section id="description" class="panel"></section>
+      <div id="gutter" title="drag to resize"></div>
+      <section id="right">
+        <div id="editor-toolbar">
+          <span class="lang" id="runtime-status">Loading Python…</span>
+          <span class="lang" id="harness-note"></span>
+          <span class="spacer"></span>
+          <button id="btn-reset" type="button" class="ghost">Reset code</button>
+          <button id="btn-run" type="button">Run samples</button>
+          <button id="btn-run-all" type="button" class="primary">Run all tests</button>
+        </div>
+        <div id="editor-host"><textarea id="editor" spellcheck="false"></textarea></div>
+        <div id="results">
+          <div id="results-summary" class="muted">Run the samples to see results here.</div>
+          <div id="results-list"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" integrity="sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js" integrity="sha384-/cmd3Km1T/tqET+aLxnD1Mm39cKeLo/PJND23EE1dPX1iF7ukaPcMvD0aX2gBS6d" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js" integrity="sha384-69mJoUoPPF/C7qPs6lLjvXvrt6w225+rmxWqGO3a1glVjITdnnwPQOtG9FRTd2Ni" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js" integrity="sha384-LjCI3E8qhhxXZvu7+FCvqx9eZYSowFvuJ7z54KsgI/BDPGKEuysqCg/vYiKHvC4Y" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js" integrity="sha384-B6Af6BES5glvxvAPc9Vrl9t1lHx1k3iL8AcT1XmsmlEVZudSW8E+8CA1TxVbdQbj" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
+
+  <!-- Problems: one pair of <script> lines per problem (tests first, then the problem). -->
+  <script src="problems/merge-intervals.tests.js"></script>
+  <script src="problems/merge-intervals.js"></script>
+  <script src="problems/lru-cache.tests.js"></script>
+  <script src="problems/lru-cache.js"></script>
+  <script src="problems/count-islands.tests.js"></script>
+  <script src="problems/count-islands.js"></script>
+
+  <script src="app.js"></script>
+  <script>
+    // On alextong.me this page runs in a frame, and the page around it decides
+    // where Back goes: the page the visitor came from, or alextong.me/work. A
+    // click with a modifier key keeps the link's own behaviour (a new tab).
+    document.querySelector('.back-link').addEventListener('click', function (event) {
+      if (window.parent === window || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      window.parent.postMessage({ type: 'portfolio-app:back' }, location.origin);
+    });
+  </script>
+</body>
+</html>
