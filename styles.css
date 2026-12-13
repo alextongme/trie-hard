@@ -399,6 +399,8 @@ kbd {
 @media (max-width: 759px) {
   body { flex-direction: column; }
   #sidebar, #gutter { display: none; }
+  /* A wide table scrolls on its own instead of pushing the whole case pane sideways. */
+  #case-body table { display: block; width: auto; max-width: 100%; overflow-x: auto; }
   #phone-bar {
     display: flex; align-items: center; gap: 12px;
     padding: 8px 14px; flex: none;
