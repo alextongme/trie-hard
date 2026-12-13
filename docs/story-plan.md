@@ -23,7 +23,7 @@ Branch `root-problems` (not merged) has the four problems, the app layout, and t
 - **How dark (made edgier 2026-12-13, at Alex's ask):** dark in what people do, not graphic in what
   is shown. Everyone is dirty, Hardy most of all: he drinks, owes Sal, gets Sal killed by talking in
   bed, and shoots Ruby without waiting to see what's in her purse. Eddie's fingers are broken before
-  he's shot, the crates carry heroin, the cops take Sal's envelope. Sex is frank in the narration
+  he's shot, the crates carry drugs, the cops take Sal's envelope. Sex is frank in the narration
   and never on the page. Violence shows by what's left after it (Sal's shoes on the canvas, not his
   face). Mild swearing at most, no f-words. Nothing explicit, because the page sits on alextong.me,
   which recruiters see.
@@ -85,8 +85,7 @@ that is in two places at once.
    from ten to two till half past. Sal was in his office all night, he says. I lay the slices side by
    side and look for the minutes nobody covers. Ruby I don't write down. She's paying.
 3. **part-3** · *The coat check. 4 a.m.*
-   The coat-check girl is nineteen and would sell her mother for twenty bucks. I give her forty. She
-   finds a stub: Sal's coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he
+   The coat-check girl is nineteen. I give her forty bucks. She finds a stub: Sal's coat went out at 1:52 and came back at 2:14, heavier on one side. Sal swears he
    never left his office. Somebody was in two places at once tonight. Ruby reads the stub over my
    shoulder and says "Sal" before I do.
 
@@ -115,7 +114,7 @@ Parts (Tiny Database as it stands): 1 get and set · 2 count · 3 transactions.
 Parts (Package Manager as it stands): 1 install · 2 remove · 3 cycles.
 
 7. **open** · *Pier Nine. 2 a.m.*
-   Sal's money goes out at Pier Nine and comes back as heroin, the kind that kept Eddie's hands steady
+   Sal's money goes out at Pier Nine and comes back as drugs, the kind that kept Eddie's hands steady
    through the last set. Ruby swore he was clean. Nobody signs for the crates, except somebody always
    signs. Every crate has a man, and every man has a boss. You don't get to a boss without going
    through his men first, in order.
@@ -138,7 +137,7 @@ the blood hides.
 10. **open** · *The Blue Note. Closed for mourning.*
     Eddie didn't die quiet. His last chord is still on the stand in his own hand: a row of notes, no
     spaces, no bar lines. Notes for letters. Eddie taught one person to read his shorthand. She asks me
-    for the page "for the funeral," with her hand on my belt. I keep it. Somewhere in here is a name.
+    for the page "for the funeral," her eyes still dry. I keep it. Somewhere in here is a name.
 11. **part-2** · *My office. Rain.*
     The notes split more ways than a dead man's money. Cut them here and it's a street; cut them there
     and it's a threat. Every cut makes a different sentence, and only one of them is a confession. I
@@ -217,8 +216,9 @@ TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□�
 The assistant's calls on it (open to Alex's correction):
 - **The "I'm ready" click is also what lets the sound play.** Browsers block autoplay with sound until
   the visitor clicks something on the page.
-- **A small "skip the story" link** on the title card, and Skip on every video, for the recruiter who
-  only wants to see the code.
+- **No skipping the story** (Alex, 2026-12-13: "dont let people skip the story"): no skip link on the
+  title card, no Skip on the videos, and chapters stay locked in order. The panel's Skip button only
+  finishes the typing; the whole text still shows.
 - **The words and numbers on the object are HTML laid over the last frame, never baked into the
   video.** AI video garbles text, and the object has to show the problem's real sample input.
 - **Every clip ends on a 2 to 3 second still close-up of the object.** The app holds that frame, the
