@@ -1,7 +1,9 @@
 # Oracle: easy to check by eye, slow on purpose. It keeps every (word, code)
 # pair in a list and, at each position, checks every code against the message
 # note by note, where "?" fits any note. readings() tries every split,
-# remembering each position's readings, and read() asks whether there are any.
+# remembering each position's readings. read() works back from the end, marking
+# each position the rest of the message can be read from: listing every reading
+# just to see if there is one would never finish on a message with a billion.
 
 
 class Decoder:
@@ -27,4 +29,7 @@ class Decoder:
         return sorted(" ".join(r) for r in rest(0))
 
     def read(self, message):
-        return len(self.readings(message)) > 0
+        ok = [False] * len(message) + [True]  # ok[i]: message[i:] can be read
+        for i in range(len(message) - 1, -1, -1):
+            ok[i] = any(self._fits(code, message, i) and ok[i + len(code)] for _, code in self.book)
+        return ok[0]

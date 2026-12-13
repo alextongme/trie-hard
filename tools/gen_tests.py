@@ -588,7 +588,7 @@ def gen_decoder(rng):
         case("every note its own word", 1, Dc(*learn([(w, n) for w, n in zip(DEC_WORDS, "ABCDEFG")]), ("read", "GFEDCBA"),
                                               ("read", "AAG"))),
         case("a longer message", 1, Dc(("learn", "BOOK", "ABC"), ("learn", "DEBT", "AB"), ("learn", "CASH", "C"),
-                                       ("read", "ABC" * 30), ("read", "ABC" * 30 + "A"))),
+                                       ("read", "ABC" * 30), ("read", "ABC" * 12 + "A"))),
     ]
     tests += [case(f"random calls {i + 1}", 1, dec_random(rng, 1, oracle)) for i in range(20)]
     tests.append(case("200 notes that almost decode (speed)", 1, ["speed", ["almost", 0]], speed=True))

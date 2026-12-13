@@ -12,11 +12,16 @@ class Decoder:
     def learn(self, word, notes):
         self.book.setdefault(notes, []).append(word)
 
-    def _plain(self, message):
+    def _ok(self, message):
         n = len(message)
         ok = [False] * n + [True]
         for i in range(n - 1, -1, -1):
             ok[i] = any(message.startswith(code, i) and ok[i + len(code)] for code in self.book)
+        return ok
+
+    def _plain(self, message):
+        n = len(message)
+        ok = self._ok(message)
         out, path = [], []
 
         def go(i):
@@ -43,7 +48,7 @@ class Decoder:
             yield "".join(filled)
 
     def read(self, message):
-        return any(self._plain(m) for m in self._fillings(message))
+        return any(self._ok(m)[0] for m in self._fillings(message))
 
     def readings(self, message):
         return sorted({r for m in self._fillings(message) for r in self._plain(m)})

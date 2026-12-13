@@ -61,10 +61,18 @@ is written exactly as you would paste it into the editor, and runs with the same
 
 | Wrong answer | Caught by | What happens |
 |---|---|---|
+| Each sighting walks every run built so far | Timeline, Part 1 | 50,000 sightings of one man run past 5 s |
+| `unaccounted` looks at every sighting | Timeline, Part 2 | 20,000 questions about 20 people run past 5 s |
+| `liars` compares every pair of sightings | Timeline, Part 3 | 60,000 sightings run past 5 s |
+| `liars` sorts, then compares each with every later overlap | Timeline, Part 3 | the same 60,000 sightings run past 5 s: Sal's 20,000 all overlap, one inside the next |
 | `count` looks at every value | Tiny Database, Part 2 | 50,000 keys and 100,000 calls run past 5 s |
 | `begin` copies the whole database | Tiny Database, Part 3 | 25,000 transactions on 100,000 keys run past 5 s |
 | A recursive `install` | Package Manager, Part 1 | a chain of 50,000 packages raises `RecursionError` |
 | `remove` checks every installed package | Package Manager, Part 2 | installing and removing 20,000 apps runs past 5 s |
+| `read` tries every split without remembering dead ends | Decoder, Part 1 | 200 notes that almost decode run past 5 s |
+| `readings` backtracks without marking dead ends | Decoder, Part 2 | 81 notes with over a trillion dead ends run past 5 s |
+| Every way to fill in the blood is tried | Decoder, Part 3 | 25 hidden notes are 7²⁵ messages, past 5 s |
+| Every code is checked at every position | Decoder, Part 3 | 50,000 codes against a 300-note message run past 5 s |
 
 Since Run all repeats the earlier parts, their answers must stay right under the later rules too. In
 Chord Namer, Parts 1 and 2 promise the first note is the root, so the generator checks every one of
