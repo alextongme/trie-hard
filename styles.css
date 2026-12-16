@@ -459,6 +459,15 @@ kbd {
 .story-caption > .story-ghost, .story-caption > .story-typed { grid-area: 1 / 1; margin: 0; }
 .story-ghost { visibility: hidden; }
 .story-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px 18px; }
+/* Music toggle and its credit, pushed to the left of Skip. Struck through when off. */
+.story-music { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
+#story-sound[aria-pressed="false"] { text-decoration: line-through; text-decoration-thickness: 2px; }
+.story-credit { font: 11px/1.3 var(--mono); color: var(--smoke); text-decoration: none; }
+.story-credit:hover { text-decoration: underline; }
+
+/* Replay: the case file's way back into the scene for the part on screen. Ink on paper. */
+.case-head .replay { margin-top: 14px; font-size: 13px; padding: 3px 10px; color: var(--ink); border-color: var(--ink); }
+.case-head .replay:hover, .case-head .replay:focus-visible { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
 .part-tabs button.scrambling { white-space: nowrap; overflow: hidden; }
 
@@ -468,6 +477,7 @@ kbd {
   #story[open] { display: flex; flex-direction: column; justify-content: center; }
   #story-scene { font-size: 34px; }
   .story-caption { margin: 14px 14px 0; font-size: 16px; }
+  .story-credit { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

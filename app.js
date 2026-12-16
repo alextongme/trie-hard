@@ -482,7 +482,9 @@ def _drill_run_one(args_json):
     desc.innerHTML =
       `<header class="case-head"><div class="stamp" hidden>Closed</div><h1 id="problem-title">${escapeHtml(c.name)}</h1>` +
       `<div class="case-kicker">${kicker.map(escapeHtml).join(' · ')}</div>` +
+      `<button type="button" class="replay">&#9654; Replay scene</button>` +
       `</header>` + renderMarkdown(p.description || '');
+    desc.querySelector('.replay').addEventListener('click', () => playBeat(current, sceneBeat()));
     tidyDescription(desc);
     if (partsOf(p)) {
       // The part tabs go after the shared prompt and before its folded sections.
@@ -650,6 +652,7 @@ def _drill_run_one(args_json):
 
   function run(which) {
     if (!current || !pyReady || activeRun || $('#story').open) return;
+    primeMusic();
     store.set(codeKey(current), getCode());
     const part = currentPart;
     const tests = testsToRun(current, which, part);
@@ -710,6 +713,11 @@ def _drill_run_one(args_json):
     if (beat === 'closed') return isSolved(p);
     return unlockedOf(p) >= Number(beat.slice(5));
   }
+  // The case file's Replay button plays the scene for the part on screen; Part 1's is the opening.
+  const sceneBeat = () => {
+    const b = `part-${currentPart}`;
+    return currentPart > 1 && chapterOf(current).beats[b] ? b : 'open';
+  };
   const beatName = (beat) => (beat === 'open' ? 'the opening' : beat === 'closed' ? 'the ending' : `Part ${beat.slice(5)}`);
   const beatAction = (beat) => (beat === 'open' ? 'Open the file' : beat === 'closed' ? 'Close the file' : `Read Part ${beat.slice(5)}`);
 
@@ -802,6 +810,7 @@ def _drill_run_one(args_json):
     $('#story-action').textContent = opts.action;
     dialog.returnValue = '';
     dialog.showModal();
+    startMusic();
     if (fill === 'video' && !reduceMotion()) video.play().catch(() => {});
     typeCaption(text);
   }
@@ -868,15 +877,75 @@ def _drill_run_one(args_json):
     requestAnimationFrame(frame);
   }
 
+  // ---------- music (cut scenes only) ----------
+  // "Night on the Docks - Sax" by Kevin MacLeod (incompetech.com), CC BY 4.0, trimmed and levelled.
+  // It fades in while a panel is open, fades out when it closes, and picks up where it left off.
+  // Browsers block sound until the visitor clicks or types. A run primes it, since the unlock panel
+  // opens when the tests finish, outside that click; a click or key in a blocked panel starts it.
+  const MUSIC_VOLUME = 0.35;
+  const music = { on: store.get('drill:music', true), want: false, primed: false, fade: 0 };
+  const musicEl = () => $('#story-music');
+
+  function fadeMusic(to, ms, then) {
+    const el = musicEl();
+    cancelAnimationFrame(music.fade);
+    const from = el.volume, start = performance.now();
+    const step = (now) => {
+      // A frame's timestamp can be a little before start, and volume throws outside 0..1.
+      const t = Math.max(0, Math.min(1, (now - start) / ms));
+      el.volume = Math.max(0, Math.min(1, from + (to - from) * t));
+      if (t < 1) music.fade = requestAnimationFrame(step); else if (then) then();
+    };
+    music.fade = requestAnimationFrame(step);
+  }
+  function startMusic() {
+    music.want = true;
+    const el = musicEl();
+    if (!music.on) return;
+    if (!el.paused) { fadeMusic(MUSIC_VOLUME, 1500); return; }
+    el.volume = 0;
+    el.play().then(() => { if (music.want && music.on) fadeMusic(MUSIC_VOLUME, 1500); }).catch(() => {});
+  }
+  function quietMusic(ms) {
+    const el = musicEl();
+    if (el.paused) return;
+    fadeMusic(0, ms, () => { if (!(music.want && music.on)) el.pause(); });
+  }
+  function stopMusic() { music.want = false; quietMusic(700); }
+  function primeMusic() {
+    const el = musicEl();
+    if (music.primed || !music.on || !el.paused) return;
+    music.primed = true;
+    el.muted = true;
+    el.volume = 0;
+    el.play().then(() => { if (!music.want) el.pause(); }, () => { music.primed = false; })
+      .finally(() => { el.muted = false; });
+  }
+  function showMusic() {
+    $('#story-sound').setAttribute('aria-pressed', String(music.on));
+  }
+  function toggleMusic() {
+    music.on = !music.on;
+    store.set('drill:music', music.on);
+    showMusic();
+    if (music.on) { if (music.want) startMusic(); } else quietMusic(250);
+  }
+
   function wireStory() {
     const dialog = $('#story');
     makeRain();
+    showMusic();
+    $('#story-sound').addEventListener('click', toggleMusic);
+    const retry = () => { if (music.want && music.on && musicEl().paused) startMusic(); };
+    dialog.addEventListener('pointerdown', retry);
+    dialog.addEventListener('keydown', retry);
     $('#story-skip').addEventListener('click', () => { if (typing) typing.finish(); });
     dialog.querySelector('.story-caption').addEventListener('click', () => { if (typing) typing.finish(); });
     $('#story-action').addEventListener('click', () => dialog.close('action'));
     dialog.addEventListener('close', () => {
       if (typing) typing.stop();
       dialog.querySelector('.story-video').pause();
+      stopMusic();
       const opts = panel;
       panel = null;
       if (opts && opts.onClose) opts.onClose(dialog.returnValue === 'action');
