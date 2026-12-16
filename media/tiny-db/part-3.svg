@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="A boxing ring at dawn. A pair of shoes and an open ledger with torn pages lie on the white canvas. A long shadow hangs over them.">
+<defs>
+  <filter id="ink" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2000" height="1300"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+  <filter id="pen" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2000" height="1300"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+</defs>
+<rect width="1600" height="900" fill="#000"/>
+
+<g filter="url(#ink)"><g fill="none" stroke="#fff" stroke-width="10"><path d="M300,250 Q800,272 1300,250"/><path d="M300,320 Q800,342 1300,320"/><path d="M300,390 Q800,412 1300,390"/>
+<line x1="300" y1="250" x2="0" y2="366"/><line x1="300" y1="320" x2="0" y2="476"/><line x1="300" y1="390" x2="0" y2="590"/><line x1="1300" y1="250" x2="1600" y2="366"/><line x1="1300" y1="320" x2="1600" y2="476"/><line x1="1300" y1="390" x2="1600" y2="590"/></g>
+<rect x="284" y="212" width="32" height="262" fill="#fff"/><rect x="1284" y="212" width="32" height="262" fill="#fff"/>
+<polygon points="0,900 1600,900 1300,470 300,470" fill="#fff"/>
+<g fill="#000"><rect x="770" y="0" width="34" height="436"/><rect x="818" y="0" width="34" height="436"/><polygon points="770,436 804,436 798,470 778,474"/><polygon points="818,436 852,436 846,474 826,470"/></g></g>
+<g filter="url(#ink)"><polygon points="776,470 846,470 960,700 820,700" fill="#000"/></g>
+<g filter="url(#pen)"><g fill="#000"><path d="M0,0 L0,-34 C4,-48 30,-50 40,-40 C52,-30 60,-24 80,-22 C100,-20 120,-14 122,-4 L122,0 L34,0 L34,-6 L26,-6 L26,0 Z" transform="translate(470 690) scale(1.25)"/><path d="M0,0 L0,-34 C4,-48 30,-50 40,-40 C52,-30 60,-24 80,-22 C100,-20 120,-14 122,-4 L122,0 L34,0 L34,-6 L26,-6 L26,0 Z" transform="translate(560 770) rotate(-14) scale(1.25)"/></g>
+<polygon points="1010,640 1300,614 1344,720 1040,752" fill="#000"/><polygon points="1026,648 1156,636 1182,726 1052,740" fill="#fff"/><polygon points="1166,634 1290,622 1328,712 1192,724" fill="#fff"/>
+<line x1="1042" y1="668" x2="1142" y2="661" stroke="#000" stroke-width="3"/><line x1="1046" y1="685" x2="1146" y2="678" stroke="#000" stroke-width="3"/><line x1="1050" y1="702" x2="1150" y2="695" stroke="#000" stroke-width="3"/><line x1="1054" y1="719" x2="1154" y2="712" stroke="#000" stroke-width="3"/><polygon points="1166,634 1180,640 1176,652 1190,660 1184,676 1198,686 1192,704 1192,724" fill="none" stroke="#000" stroke-width="3"/>
+<polygon points="1230,790 1330,776 1344,826 1250,842" fill="#fff" stroke="#000" stroke-width="4"/><polygon points="900,800 968,790 984,836 912,850" fill="#fff" stroke="#000" stroke-width="4"/></g>
+</svg>

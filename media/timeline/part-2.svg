@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" role="img" aria-label="A bar top under one hanging lamp. A sheet of paper lists who was where, hour by hour. A glass of whiskey. A red dress at the edge of the frame.">
+<defs>
+  <filter id="ink" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2000" height="1300"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+  <filter id="pen" filterUnits="userSpaceOnUse" x="-200" y="-200" width="2000" height="1300"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+</defs>
+<rect width="1600" height="900" fill="#000"/>
+
+<clipPath id="bar"><rect x="0" y="0" width="1600" height="800"/></clipPath>
+<g filter="url(#ink)"><polygon points="730,8 870,8 952,58 648,58" fill="#000" stroke="#fff" stroke-width="5"/><ellipse cx="800" cy="60" rx="152" ry="20" fill="#fff"/><line x1="800" y1="0" x2="800" y2="10" stroke="#fff" stroke-width="5"/></g>
+<g clip-path="url(#bar)"><g filter="url(#ink)"><ellipse cx="800" cy="640" rx="700" ry="250" fill="#fff"/></g></g>
+<g filter="url(#ink)"><line x1="120" y1="852" x2="1480" y2="852" stroke="#fff" stroke-width="6"/></g>
+<g transform="rotate(-4 760 605)"><g filter="url(#pen)"><rect x="488" y="466" width="580" height="310" fill="#000"/><rect x="470" y="450" width="580" height="310" fill="#fff" stroke="#000" stroke-width="4"/><text x="500" y="498" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="28" >WHO WAS WHERE</text><line x1="500" y1="510" x2="1020" y2="510" stroke="#000" stroke-width="3"/><text x="700" y="540" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="18" text-anchor="middle">1:00</text><text x="907" y="540" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="18" text-anchor="middle">2:00</text><text x="1010" y="540" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="18" text-anchor="middle">2:30</text><text x="500" y="580" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="22" >BARTENDER</text><rect x="700" y="560" width="207" height="24" fill="#000"/><text x="500" y="638" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="22" >DRUMMER</text><rect x="872" y="618" width="138" height="24" fill="#000"/><text x="500" y="696" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="22" >SAL</text><rect x="700" y="676" width="310" height="24" fill="none" stroke="#000" stroke-width="3" stroke-dasharray="10 7"/><line x1="941" y1="548" x2="941" y2="728" stroke="#000" stroke-width="3"/><text x="941" y="750" font-family="'Courier New', Courier, monospace" font-weight="700" font-size="17" text-anchor="middle">2:10</text></g></g>
+<g filter="url(#pen)"><line x1="884" y1="792" x2="1082" y2="752" stroke="#000" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="1296" cy="664" rx="86" ry="16" fill="#000"/>
+<polygon points="1140,540 1250,540 1238,660 1152,660" fill="#fff" stroke="#000" stroke-width="5"/>
+<polygon points="1146,598 1244,598 1238,655 1152,655" fill="#000"/><rect x="1172" y="606" width="26" height="26" fill="#fff" transform="rotate(18 1185 619)"/><rect x="1204" y="616" width="22" height="22" fill="#fff" transform="rotate(-12 1215 627)"/></g>
+<g filter="url(#ink)"><path d="M1600,40 L1566,40 C1524,52 1500,104 1512,166 C1522,226 1560,268 1548,330 C1530,400 1470,440 1462,530 C1456,640 1500,760 1508,900 L1600,900 Z" fill="#FF2A1F"/></g>
+</svg>
