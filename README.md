@@ -119,6 +119,14 @@ written as a `>` blockquote under a follow-up's bullet is hidden behind an **Ans
 
 Code autosaves per problem in `localStorage`.
 
+## Music
+
+The story panels play "Night on the Docks - Sax" by Kevin MacLeod
+([incompetech.com](https://incompetech.com)), licensed under
+[Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). The file in
+`media/music/` is trimmed (the quiet first 12 seconds are cut) and levelled. A **Music** button in each
+panel turns it off, and the choice is saved.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, except `media/music/`, which is CC BY 4.0 (above). See [LICENSE](LICENSE).

@@ -104,10 +104,16 @@
       <p id="story-full" class="sr-only"></p>
     </div>
     <div class="story-actions">
+      <div class="story-music">
+        <button type="button" id="story-sound" class="ghost small" aria-pressed="true">Music</button>
+        <a class="story-credit" href="https://incompetech.com" target="_blank" rel="noopener">“Night on the Docks” · Kevin MacLeod · CC BY 4.0</a>
+      </div>
       <button type="button" id="story-skip" class="ghost">Skip</button>
       <button type="button" id="story-action" class="primary">Close</button>
     </div>
   </dialog>
+  <!-- The cut-scene music: "Night on the Docks - Sax" by Kevin MacLeod (incompetech.com), CC BY 4.0. -->
+  <audio id="story-music" src="media/music/night-on-the-docks.mp3" loop preload="none"></audio>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" integrity="sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy" crossorigin="anonymous"></script>
