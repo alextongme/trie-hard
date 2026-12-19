@@ -14,6 +14,24 @@
  * Nothing else changes: the frame is 16:9 either way.
  * Preview any beat, locked or not, without touching progress: index.html?beat=timeline/part-2.
  */
+
+/* The title card: shown once, on the first visit, before Chapter 1's opening. No skip: its one button
+ * is the way in, and that click is also what lets the music play. Preview it: index.html?beat=intro.
+ *
+ * DRAFT: the assistant's wording, until Alex's rewrite.
+ */
+window.INTRO = {
+  kicker: 'Trie Hard · a case in four chapters',
+  title: 'The Root',
+  lines: [
+    'A piano player is dead at the Blue Note. Every clue in his murder is a problem you solve in Python.',
+    'You’re about to take the case. It will test your nerve and what you know about data structures and algorithms.',
+    'Are you ready?',
+  ],
+  sound: 'Turn your volume up.',
+  button: 'I’m ready',
+};
+
 window.CHAPTERS = {
   timeline: {
     number: 1, name: 'Blood on the Keys',

@@ -112,6 +112,18 @@
       <button type="button" id="story-action" class="primary">Close</button>
     </div>
   </dialog>
+  <!-- The title card: first visit only, before Chapter 1's opening. Its words are INTRO in story.js. -->
+  <dialog id="intro" aria-labelledby="intro-title" aria-describedby="intro-body">
+    <div class="story-rain" aria-hidden="true"></div>
+    <div class="intro-card">
+      <p class="intro-kicker"></p>
+      <h2 id="intro-title"></h2>
+      <span class="story-rule" aria-hidden="true"></span>
+      <div id="intro-body"></div>
+      <p class="intro-sound"></p>
+      <button type="button" id="intro-ready" class="primary"></button>
+    </div>
+  </dialog>
   <!-- The cut-scene music: "Night on the Docks - Sax" by Kevin MacLeod (incompetech.com), CC BY 4.0. -->
   <audio id="story-music" src="media/music/night-on-the-docks.mp3" loop preload="none"></audio>
 

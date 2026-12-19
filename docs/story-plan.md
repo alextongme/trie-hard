@@ -197,11 +197,13 @@ TRIE HARD   Ch1 ■■■ │ Ch2 ■■■ │ Ch3 ■□□ │ Ch4 □□□�
 - **Look:** unchanged. The only style change is the story's: red becomes the one accent, so the
   orange Run all tests button turns red.
 
-### The opening and the clue objects (Alex's idea, 2026-12-13, NOT BUILT: waiting on the title-card wording)
+### The opening and the clue objects (Alex's idea, 2026-12-13; title card BUILT 2026-12-19 with draft wording, clue objects NOT BUILT)
 
 - **A title card on first visit:** you're about to embark on a journey; it tests your mind and what
   you know about data structures and algorithms; are you ready? Turn your volume up. Alex writes the
-  final words. One button, "I'm ready". Return visits skip it.
+  final words. One button, "I'm ready". Return visits skip it. **Built 2026-12-19:** the words are
+  `INTRO` in `story.js` (the assistant's draft until Alex rewrites it); preview with `?beat=intro`.
+  Anyone who has already seen Chapter 1's opening never gets it.
 - **Then Chapter 1's opening plays full screen,** before the problem shows.
 - **Each problem is an object in the scene,** seen from Hardy's point of view: he finds it, looks
   closer, sees it's a code, and it becomes the problem. One object per chapter, already in the panels:
@@ -247,4 +249,5 @@ The assistant's calls on it (open to Alex's correction):
    in order, red as the one spot color, no timer, Chord Namer gone, and the finale is Chapter 4's
    closing panel. Phones still have three tabs (Case, Code, Evidence).
 4. **Waiting on Alex:** the panel rewrite (then replace the drafts in `story.js`), the title-card
-   wording, and the Chapter 2 and 3 intros that move into Sal's ledger and Vic's manifest.
+   wording (built 2026-12-19 with a draft in `story.js` `INTRO`), and the Chapter 2 and 3 intros that
+   move into Sal's ledger and Vic's manifest.
