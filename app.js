@@ -840,9 +840,8 @@ def _drill_run_one(args_json):
     typing = { finish, stop: () => { clearTimeout(timer); typing = null; } };
   }
 
-  // Rain for the text panel: long white streaks falling straight down, placed at random once.
-  function makeRain() {
-    const rain = $('#story .story-rain');
+  // Rain for the text panel and the title card: long white streaks falling straight down, placed at random once.
+  function makeRain(rain) {
     let html = '';
     for (let i = 0; i < 90; i++) {
       const h = 50 + Math.random() * 170;
@@ -933,7 +932,7 @@ def _drill_run_one(args_json):
 
   function wireStory() {
     const dialog = $('#story');
-    makeRain();
+    makeRain(dialog.querySelector('.story-rain'));
     showMusic();
     $('#story-sound').addEventListener('click', toggleMusic);
     const retry = () => { if (music.want && music.on && musicEl().paused) startMusic(); };
@@ -950,6 +949,29 @@ def _drill_run_one(args_json):
       panel = null;
       if (opts && opts.onClose) opts.onClose(dialog.returnValue === 'action');
     });
+  }
+
+  // ---------- the title card (INTRO in story.js) ----------
+  // Once, on the first visit, before Chapter 1's opening; anyone who has seen that opening never
+  // gets it. Its one button is the way in (Escape does the same). The button's click primes the
+  // music, so the opening that follows can play it. ?beat=intro shows the card and stores nothing.
+  const INTRO = window.INTRO || null;
+  const introDue = () => !!INTRO && !store.get('drill:intro', false) && !store.get(seenKey(CHAPTERS[0].id, 'open'), false);
+
+  function showIntro(then) {
+    const dialog = $('#intro');
+    dialog.querySelector('.intro-kicker').textContent = INTRO.kicker || '';
+    $('#intro-title').textContent = INTRO.title || '';
+    $('#intro-body').innerHTML = (INTRO.lines || []).map((line) => `<p>${escapeHtml(line)}</p>`).join('');
+    dialog.querySelector('.intro-sound').textContent = INTRO.sound || '';
+    $('#intro-ready').textContent = INTRO.button || 'Start';
+    makeRain(dialog.querySelector('.story-rain'));
+    $('#intro-ready').addEventListener('click', () => { primeMusic(); dialog.close(); }, { once: true });
+    dialog.addEventListener('close', () => { store.set('drill:intro', true); then(); }, { once: true });
+    dialog.showModal();
+    // Focus the button without scrolling to it: on a short phone the card has to start at its title.
+    $('#intro-ready').focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   }
 
   // ---------- boot ----------
@@ -980,12 +1002,19 @@ def _drill_run_one(args_json):
       return;
     }
     const preview = previewBeat();
+    const land = () => selectProblem(location.hash.slice(1) || store.get('drill:last', ''));
     if (preview) {
       store.locked = true;
       selectProblem(preview.p.id, { preview: true });
       playBeat(preview.p, preview.beat, { preview: true });
+    } else if (INTRO && new URLSearchParams(location.search).get('beat') === 'intro') {
+      store.locked = true;
+      land();
+      showIntro(() => { store.locked = false; });
+    } else if (introDue()) {
+      showIntro(land);
     } else {
-      selectProblem(location.hash.slice(1) || store.get('drill:last', ''));
+      land();
     }
   }
 
